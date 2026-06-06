@@ -118,6 +118,15 @@ def main():
     sem_d = (sd_d / (n ** 0.5)) if n > 1 else 0.0
     tstat = (mean_d / sem_d) if sem_d > 0 else float("inf")
     winrate = sum(1 for d in pdiff if d > 0) / n
+    # Paired relative deltas (decode-only) — the true effect of a decode-side change, since
+    # effective is diluted by (unchanged) prefill at long context.
+    pdiff_dec = [(b - a) / a * 100 for a, b in zip(a_dec, b_dec) if a]
+    nd = len(pdiff_dec)
+    mean_dd = statistics.mean(pdiff_dec) if nd else 0.0
+    sd_dd = statistics.pstdev(pdiff_dec) if nd > 1 else 0.0
+    sem_dd = (sd_dd / (nd ** 0.5)) if nd > 1 else 0.0
+    tstat_dec = (mean_dd / sem_dd) if sem_dd > 0 else float("inf")
+    winrate_dec = (sum(1 for d in pdiff_dec if d > 0) / nd) if nd else 0.0
 
     def spread(xs):
         xs = [x for x in xs if x is not None]
@@ -140,6 +149,11 @@ def main():
         "sem_paired_delta_pct": sem_d,
         "t_stat": tstat,
         "win_rate": winrate,
+        "paired_decode_delta_pct_each": pdiff_dec,
+        "mean_paired_decode_delta_pct": mean_dd,
+        "sem_paired_decode_delta_pct": sem_dd,
+        "t_stat_decode": tstat_dec,
+        "win_rate_decode": winrate_dec,
         "load_s": load_s,
         "a_runs": a_runs, "b_runs": b_runs,
     }
@@ -150,6 +164,8 @@ def main():
     print(f"  median decode-only: A={med(a_dec):.2f}  B={med(b_dec):.2f} tok/s")
     print(f"  PAIRED effective Δ: mean {mean_d:+.2f}%  (sd {sd_d:.2f}, sem {sem_d:.2f}, "
           f"t={tstat:.1f}, win-rate {winrate*100:.0f}%, n={n})")
+    print(f"  PAIRED decode-only Δ: mean {mean_dd:+.2f}%  (sem {sem_dd:.2f}, "
+          f"t={tstat_dec:.1f}, win-rate {winrate_dec*100:.0f}%)  <- true decode-side effect")
     print(f"  peak mem: A={result['median_A_peak_mem_gb']:.2f}  "
           f"B={result['median_B_peak_mem_gb']:.2f} GB")
     verdict = "REAL effect" if (abs(tstat) >= 2.5 and winrate in (0.0, 1.0) or abs(tstat) >= 3) \
