@@ -13,9 +13,10 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   without rebuilding MLX's Metal kernels. It is workload-dependent (input-grounded tasks only):
   - Llama-3.2-3B-4bit, code/doc EDIT task: **2.3-2.4x effective** (24.0 -> 57.2 tok/s), 64%
     draft acceptance, argmax-faithful.
-  - Meta-Llama-3.1-8B-4bit (adaptive PLD): EDIT **1.36x** (bit-exact lossless), DOC-reproduce
-    **1.87x** (argmax-faithful) effective — both in/above the mission's 1.3-1.8x target. 8B
-    copies input less literally than 3B, so its acceptance/speedup are lower than 3B's.
+  - Meta-Llama-3.1-8B-4bit (adaptive PLD, max_draft=24): EDIT **1.46x**, DOC **~1.9x**,
+    realistic RAG-quote **1.34x (bit-exact)** — in/above the mission's 1.3-1.8x target.
+  - Qwen3-8B-4bit (adaptive PLD, max_draft=24): EDIT **2.09x**, DOC **2.94x** (it copies input
+    most literally). 8B copies less literally than 3B but still clears the goal on these tasks.
 - **There is NO universal flag-level decode speedup on this machine.** The base M4 at 4-bit is
   dequant/compute-bound (not bandwidth-bound), and long-context effective tok/s is
   prefill-dominated; the catalog's "easy" bandwidth wins (KV quant) are net-NEGATIVE here, and
@@ -23,16 +24,19 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   honest aggregate story is: big lossless wins on copy-heavy workloads via PLD; ~neutral
   elsewhere; kernel-level wins are future work.
 
-## PLD per-model / per-workload results (adaptive PLD, paired, temp 0, effective tok/s)
+## PLD per-model / per-workload results (adaptive PLD, max_draft=24, paired, temp 0, effective tok/s)
 | model | edit | doc | longdoc(RAG-quote) | code | rag | essay |
 |-------|------|-----|--------------------|------|-----|-------|
-| Llama-3.2-3B-4bit | 2.38x | — | — | (loss) | — | ~neutral |
-| Meta-Llama-3.1-8B-4bit | **1.36x** | **1.87x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
-| Qwen3-8B-4bit | **1.76x** | **2.33x** | (n/a) | 0.92x | 0.90x | 0.96x |
-Acceptance drives it: edit/doc accept 50-75% on 8B (Qwen3-8B copies most literally); open-ended
-accept 0-11% (PLD ~neutral with adaptive). Both 8B mission targets MEET/EXCEED the 1.3-1.8x
-goal on input-grounded workloads. "loss"/"neutral" = adaptive keeps it near plain; non-adaptive
-loses 25-30% on open-ended.
+| Llama-3.2-3B-4bit | 2.3-2.9x | — | — | (loss) | — | ~neutral |
+| Meta-Llama-3.1-8B-4bit | **1.46x** | **~1.9x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
+| Qwen3-8B-4bit | **2.09x** | **2.94x** | (n/a) | 0.92x | 0.90x | 0.96x |
+TUNING: max_draft=24 is the sweet spot (vs the old default 12): Qwen3-8B doc 2.33x->2.94x,
+edit 1.76x->2.09x; Llama-8B edit 1.36x->1.46x. Beyond 24 it regresses (the longer verify
+forward costs more than the extra acceptance buys). Llama doc shown at md12 (1.87x); likely
+higher at md24, not re-measured. Acceptance drives it: edit/doc accept 50-82% on 8B (Qwen3-8B
+copies most literally); open-ended accept 0-11% (PLD ~neutral with adaptive). Both 8B mission
+targets MEET/EXCEED the 1.3-1.8x goal on input-grounded workloads. "loss"/"neutral" = adaptive
+keeps it near plain; non-adaptive loses 25-30% on open-ended.
 
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |

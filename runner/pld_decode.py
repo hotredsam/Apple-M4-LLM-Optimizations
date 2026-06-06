@@ -34,7 +34,7 @@ def main():
     ap.add_argument("--max-tokens", type=int, default=256)
     ap.add_argument("--ngram-max", type=int, default=3, dest="ngram_max")
     ap.add_argument("--ngram-min", type=int, default=1, dest="ngram_min")
-    ap.add_argument("--max-draft", type=int, default=12, dest="max_draft")
+    ap.add_argument("--max-draft", type=int, default=24, dest="max_draft")
     ap.add_argument("--adaptive", type=int, default=1, help="1=bound the open-ended downside")
     ap.add_argument("--compare-plain", action="store_true",
                     help="also run plain greedy and report the realized speedup")

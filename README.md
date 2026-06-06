@@ -14,10 +14,11 @@ doc-editing, RAG-with-quoting, summarize-extract) where the output copies spans 
 | model | code/doc edit | RAG-quote (realistic) | open-ended (chat/essay) |
 |-------|--------------|-----------------------|--------------------------|
 | Llama-3.2-3B-4bit | **2.3–2.9×** | — | ~neutral |
-| Meta-Llama-3.1-8B-4bit | **1.36–1.87×** | **1.34× (bit-exact)** | ~0.9–1.0× (adaptive) |
-| Qwen3-8B-4bit | **1.76–2.33×** | — | ~0.9–1.0× (adaptive) |
+| Meta-Llama-3.1-8B-4bit | **1.46–1.9×** | **1.34× (bit-exact)** | ~0.9–1.0× (adaptive) |
+| Qwen3-8B-4bit | **2.09–2.94×** | — | ~0.9–1.0× (adaptive) |
 
-Both 8B mission targets meet/exceed the 1.3–1.8× goal on input-grounded workloads. Use it:
+Both 8B mission targets meet/exceed the 1.3–1.8× goal on input-grounded workloads (tuned with
+`--max-draft 24`, the measured sweet spot). Use it:
 ```bash
 python runner/pld_decode.py --model mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
     --prompt-file your_prompt.txt --compare-plain

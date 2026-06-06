@@ -200,7 +200,7 @@ def main():
                     choices=["chat", "code", "rag", "essay", "edit", "doc", "longdoc"])
     ap.add_argument("--ngram-min", type=int, default=1, dest="ngram_min")
     ap.add_argument("--ngram-max", type=int, default=3, dest="ngram_max")
-    ap.add_argument("--max-draft", type=int, default=10, dest="max_draft")
+    ap.add_argument("--max-draft", type=int, default=24, dest="max_draft")
     ap.add_argument("--adaptive", type=int, default=0,
                     help="1=adaptive skip-when-copy-poor (no-downside); 0=always draft")
     ap.add_argument("--out", default=None)
