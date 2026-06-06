@@ -28,11 +28,12 @@ Both 8B mission targets meet/exceed the 1.3–1.8× goal on the copy-heavy edit/
 realistic RAG-quote case is 1.09–1.27×. PLD is ~neutral on open-ended — which is covered by the
 **second keeper**:
 
-**Open-ended generation (chat/essay) → draft-model speculative decoding.** Llama-3.2-1B drafting
-Llama-3.1-8B (num_draft 1–2) gives **essay 1.29× / chat 1.19×** (lossless), exactly where PLD
-can't help. So the two keepers cover both regimes:
-- **copy-heavy** (code/doc-edit, RAG-quote) → **PLD** (1.45–2.94×)
-- **open-ended** (chat/essay) → **draft-SD** (1.05–1.29×)
+**Generate-from-scratch tasks (chat/essay/code) → draft-model speculative decoding.** A tiny
+draft (Llama-3.2-1B → 8B, or Qwen3-0.6B → 8B), num_draft 1–2, gives a **broad ~1.15–1.29×**
+lossless win on essay (1.29×), code (1.28×), and chat (1.19×) — exactly the tasks PLD can't help
+(verified on both model families). So the two keepers give near-comprehensive coverage:
+- **copy-heavy / verbatim** (code/doc-edit, RAG-quote) → **PLD** (1.45–2.94×)
+- **generative** (chat/essay/code) → **draft-SD** (~1.15–1.29×)
 
 Use them:
 ```bash

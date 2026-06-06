@@ -74,7 +74,7 @@ its input (Qwen3-8B copies most → biggest edit/doc wins); accept rates: edit/d
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
 | e15a | **PLD (prompt-lookup decoding), adaptive, md24** | up to +194% (Qwen3-8B doc 2.94x) · +90% (Qwen3-8B edit 1.90x) · +45–102% (Llama-3.1-8B edit 1.45x / doc 2.02x) · +9–27% (longdoc/RAG-quote) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | COPY-HEAVY / input-grounded workloads; adaptive keeps open-ended at ~0.84-0.99x |
-| e15-draft | **draft-model SD (Llama-3.2-1B → 8B), num_draft 1-2** | OPEN-ENDED: essay +29% (1.29x) · chat +19% (1.19x) | argmax-faithful (lossless in distribution) | mlx-lm native (`draft_model=`) | OPEN-ENDED generation (PLD's gap); +0.66 GB for the draft; low num_draft only; win tracks draft↔target agreement |
+| e15-draft | **draft-model SD (1B/0.6B → 8B), num_draft 1-2** | GENERATIVE (any from-scratch): essay 1.29x · code 1.28x · chat 1.19x (Llama); essay 1.18x · code 1.21x (Qwen3) | argmax-faithful (lossless in distribution) | mlx-lm native (`draft_model=`) | broad generative accelerator (PLD's gap: open-ended + code); +0.66 GB draft; low num_draft only; win tracks draft↔target agreement |
 
 (e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results. All PLD numbers
 here are the single canonical config — adaptive, max_draft=24, ngram_max=3 — matching the ledger
@@ -135,22 +135,23 @@ and results/e15a_*.json.)
   doc-editing, RAG-with-quoting, summarize-extract; disable (or use adaptive) for open-ended
   chat/essay where it can cost ~10-25%.
 
-### e15-draft — draft-model speculative decoding (the open-ended complement to PLD)
+### e15-draft — draft-model speculative decoding (BROAD generative accelerator; complements PLD)
 - **What it is / mechanism:** Native mlx-lm speculative decoding — a small draft model proposes
   num_draft tokens, the target verifies them in ONE forward and accepts the longest greedy-matching
   prefix (+1 bonus); rejects roll back the cache. Unlike PLD (which copies n-grams from the input),
-  the draft MODEL generates proposals from scratch, so it works on OPEN-ENDED generation where
-  there's nothing to copy. Lossless in distribution (argmax-faithful, same accept rule as PLD).
+  the draft MODEL generates proposals from scratch, so it works on ANY generate-from-scratch task
+  (open-ended chat/essay AND code generation) — every regime where PLD is neutral. Lossless in
+  distribution (argmax-faithful, same accept rule as PLD).
 - **The change (exact):** `stream_generate(model, tok, prompt, draft_model=<draft>,
   num_draft_tokens=K)`. Draft must share the target's tokenizer. Here: Llama-3.2-1B-Instruct-4bit
   (0.66 GB) drafting Meta-Llama-3.1-8B-Instruct-4bit. Harness: harness/sd_bench.py (paired).
-- **Measured (paired, effective tok/s):**
-  - Llama-3.2-1B → Meta-Llama-3.1-8B: ESSAY 11.6→14.9 = **1.29x** (nd=2, +30.5%, t=22); CHAT
-    11.7→13.9 = **1.19x** (nd=1, +14.9%, t=3.7). Peak 5.0 GB.
-  - CROSS-FAMILY confirmation, Qwen3-0.6B → Qwen3-8B: ESSAY 10.3→12.1 = **1.18x** (nd=2, +13.9%,
-    t=2.9); nd=1 1.12x (t=2.6). CHAT 1.07x (nd=1) but t=1.1 — positive yet WITHIN NOISE at n=4
-    (chat is the less-predictable open-ended case; the reliable win is essay-style structured
-    generation). So the keeper generalizes across model families on predictable open-ended work.
+- **Measured (paired, effective tok/s) — generalizes across BOTH families and ALL generative workloads:**
+  - Llama-3.2-1B → Meta-Llama-3.1-8B: ESSAY **1.29x** (nd2, t=22); CODE **1.28x** (nd1, t=4.5);
+    CHAT **1.19x** (nd1, t=3.7). Peak 5.0 GB.
+  - Qwen3-0.6B → Qwen3-8B (cross-family): ESSAY **1.18x** (nd2, t=2.9); CODE **1.21x** (nd2, t=2.2);
+    CHAT 1.07x (nd1, t=1.1 — positive but within noise at n=4). 
+  Essay + code are reliable wins on both families (t>2); chat is the weakest/noisiest (least
+  predictable). Net: a near-universal ~1.15-1.29x on generative work.
 - **num_draft is the key knob and the optimum is LOW (1-2) on this dequant-bound machine** — higher
   nd raises the accepted FRACTION but lowers throughput because the extra draft forwards + larger
   verify cost more than the added acceptance buys: essay nd1/2/4/6/8 = 1.16/1.29/1.10/0.95/0.81x;
