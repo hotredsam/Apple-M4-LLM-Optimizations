@@ -38,20 +38,20 @@ extra acceptance buys). All FOUR target models characterized. Win is driven by h
 (Qwen3-8B copies most → biggest wins); every model wins on copy-heavy edit/doc, ~neutral on
 open-ended (adaptive). longdoc(RAG-quote) win shrinks on faster/smaller models (4B 1.08x: higher
 relative per-forward overhead, lower acceptance) but holds on 8B (Llama 1.34x bit-exact).
-TUNING: max_draft=24 is the sweet spot (vs the old default 12): Qwen3-8B doc 2.33x->2.94x,
-edit 1.76x->2.09x; Llama-8B edit 1.36x->1.46x. Beyond 24 it regresses (the longer verify
-forward costs more than the extra acceptance buys). Llama doc shown at md12 (1.87x); likely
-higher at md24, not re-measured. Acceptance drives it: edit/doc accept 50-82% on 8B (Qwen3-8B
-copies most literally); open-ended accept 0-11% (PLD ~neutral with adaptive). Both 8B mission
-targets MEET/EXCEED the 1.3-1.8x goal on input-grounded workloads. "loss"/"neutral" = adaptive
-keeps it near plain; non-adaptive loses 25-30% on open-ended.
+Tuning lifted the old default (md12): Qwen3-8B doc 2.33x->2.94x, edit 1.76x->2.09x; Llama-8B
+edit 1.36x->1.46x, doc 1.87x->2.05x. Acceptance drives it: edit/doc accept 50-82% on 8B
+(Qwen3-8B copies most literally); open-ended accept 0-11% (PLD ~neutral with adaptive). Both 8B
+mission targets MEET/EXCEED the 1.3-1.8x goal on input-grounded workloads. "loss"/"neutral" =
+adaptive keeps it near plain; non-adaptive loses 25-30% on open-ended.
 
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
-| e15a | **PLD (prompt-lookup decoding), adaptive** | +36% (8B edit, bit-exact) · +87% (8B doc, argmax-faithful) · +138% (3B edit) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; adaptive keeps open-ended at ~0.9-1.0x |
+| e15a | **PLD (prompt-lookup decoding), adaptive, md24** | up to +194% (Qwen3-8B doc 2.94x) · +109% (Qwen3-8B edit) · +46–105% (Llama-3.1-8B edit/doc) · +130–190% (3B edit) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; adaptive keeps open-ended at ~0.9-1.0x |
 
-(e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results.)
+(e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results. The
+per-optimization writeup below shows the md12 measurement journey + the adaptive insight; the
+table above has the final TUNED md24 headline numbers.)
 
 ## Per-optimization writeups
 ### e15a — PLD (prompt-lookup / n-gram self-speculative decoding)
