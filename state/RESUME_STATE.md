@@ -11,14 +11,23 @@
 - Git repo initialized (all changes reversible; ~30 commits).
 
 ## RESULT: one keeper (PLD), mission target met for input-grounded workloads
-**e15a PLD (Prompt-Lookup Decoding)** — custom-built (mlx-lm has no native PLD), adaptive,
-**max_draft=24** (tuned). Argmax-faithful (distribution-lossless; not bit-exact vs sequential
-greedy due to batched-verify FP). Effective-tok/s speedup on input-grounded workloads:
-  3B edit 2.3-2.9x | Qwen3-4B edit 1.51x / doc 1.84x | Llama-3.1-8B edit 1.46x / doc ~1.9x /
-  longdoc 1.34x (bit-exact) | Qwen3-8B edit 2.09x / doc 2.94x. Open-ended ~0.89-0.97x (adaptive).
-All 4 target models characterized. Clean-venv re-validated (3B edit 2.9x from fresh install).
-Deliverable: state/SHAREABLE_FINDINGS.md, README.md (Results), results/best_stack.json, and the
-usable tool runner/pld_decode.py. Implementation: harness/pld_bench.py (pld_generate/pld_lookup).
+**e15a PLD (Prompt-Lookup Decoding)** — custom-built (mlx-lm has no native PLD). CANONICAL config
+= adaptive=1, max_draft=24, ngram_max=3 (the tool defaults). Argmax-faithful (distribution-
+lossless; not bit-exact vs sequential greedy due to batched-verify FP). Effective-tok/s, 6 paired
+rounds, ledger-backed + results/e15a_*.json (ONE consistent set after the 2026-06-06 audit
+reconciliation):
+  | model | edit | doc | longdoc | code | essay |
+  | Qwen3-4B | 1.38 | 1.94 | 1.12 | 0.84 | 0.99 |
+  | Llama-3.1-8B | 1.45 | 2.02 | 1.27 | 0.93 | 0.91 |
+  | Qwen3-8B | 1.90 | 2.94 | 1.09 | 0.92 | 0.97 |
+  | Llama-3.2-3B | ~2.3-2.9 edit-only smoke (no full sweep) |
+Keepers = edit/doc/longdoc on all swept models (speedup>=1.05, t>2.5); code/essay reverted
+(near-neutral, the open-ended floor). Both 8B targets meet/exceed 1.3-1.8x on edit/doc.
+Clean-venv re-validated (fresh install reproduces). Deliverable: state/SHAREABLE_FINDINGS.md,
+README.md (Results), results/best_stack.json, tool runner/pld_decode.py, impl harness/pld_bench.py.
+AUDIT (2026-06-06) fixed: pstdev->stdev SEM bug; kv_quality fail-loud; 'lossless'->'argmax-faithful';
+ledger note wording; md12/md24+adaptive-label inconsistency (via the canonical re-run). PLD core
+verified correct by a code-review agent.
 
 ## Negatives / closed (do NOT redo — see SHAREABLE_FINDINGS + DECISIONS_LOG)
 - e01 KV quant: REVERTED (effective -13.8%, peak mem +0.82GB; non-fused quant tax).

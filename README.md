@@ -14,14 +14,19 @@ has different floating-point rounding), needs no draft model, and accelerates *i
 tasks (code-editing,
 doc-editing, RAG-with-quoting, summarize-extract) where the output copies spans of the input:
 
-| model | code/doc edit | RAG-quote (realistic) | open-ended (chat/essay) |
-|-------|--------------|-----------------------|--------------------------|
-| Llama-3.2-3B-4bit | **2.3–2.9×** | — | ~neutral |
-| Meta-Llama-3.1-8B-4bit | **1.46–1.9×** | **1.34× (bit-exact)** | ~0.9–1.0× (adaptive) |
-| Qwen3-8B-4bit | **2.09–2.94×** | — | ~0.9–1.0× (adaptive) |
+Canonical config (the tool defaults): adaptive=1, max_draft=24, ngram_max=3; effective tok/s,
+6 paired rounds, ledger-backed:
 
-Both 8B mission targets meet/exceed the 1.3–1.8× goal on input-grounded workloads (tuned with
-`--max-draft 24`, the measured sweet spot). Use it:
+| model | code edit | doc edit | RAG-quote (realistic) | open-ended (chat/essay) |
+|-------|-----------|----------|-----------------------|--------------------------|
+| Qwen3-4B-4bit | **1.38×** | **1.94×** | **1.12×** | ~0.84–0.99× |
+| Meta-Llama-3.1-8B-4bit | **1.45×** | **2.02×** | **1.27×** | ~0.91–0.93× |
+| Qwen3-8B-4bit | **1.90×** | **2.94×** | **1.09×** | ~0.92–0.97× |
+| Llama-3.2-3B-4bit | ~2.3–2.9× (smoke) | — | — | ~neutral |
+
+Both 8B mission targets meet/exceed the 1.3–1.8× goal on the copy-heavy edit/doc workloads; the
+realistic RAG-quote case is 1.09–1.27×; open-ended is near-neutral (adaptive bounds the downside).
+Use it:
 ```bash
 python runner/pld_decode.py --model mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
     --prompt-file your_prompt.txt --compare-plain

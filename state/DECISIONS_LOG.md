@@ -10,6 +10,30 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~10:00] AUDIT + CANONICAL RECONCILIATION — METHODOLOGY (deliverable cleanup)
+A multi-agent adversarial audit of the deliverable (consistency / PLD-claim verify / missed-
+opportunity / code-review) found the PLD CORE correct and the conclusion sound, but flagged real
+issues: (1) statistics bug — pstdev (population) used for SEM, inflating paired t-stats ~5-10%
+=> FIXED to statistics.stdev (sample) in ab_bench/pld_bench/e15a_run; (2) a consistency defect —
+the "tuned max_draft=24" headline numbers came from pld_bench (whose --adaptive defaults to 0),
+so they were NON-adaptive yet labeled "adaptive PLD", while the ledger/best_stack/writeup still
+held the older adaptive-md12 numbers (two mismatched sets); (3) overclaim — README said flatly
+"lossless" (only argmax-faithful holds); (4) kv_quality could silently fall back to non-greedy
+sampling => FIXED fail-loud; (5) self-contradictory ledger note "bit-exact match_prefix 0.07" =>
+reworded. The opportunity-hunter confirmed the reachable surface is genuinely ~exhausted (its
+"worth-trying" items — async-verify/incremental-ngram, M=3 draft-width snap — are marginal: the
+verify sync is inherent to the accept step; the n-gram scan is cheap vs the forward).
+RESOLUTION: re-ran ONE canonical config (adaptive=1, max_draft=24, ngram_max=3 — the tool
+defaults) across Qwen3-4B / Llama-3.1-8B / Qwen3-8B, 6 paired rounds, cleared+relogged the ledger,
+and reconciled SHAREABLE_FINDINGS + README + best_stack.json + RESUME_STATE to that single source
+of truth. Canonical results: Llama-3.1-8B edit 1.45x/doc 2.02x/longdoc 1.27x; Qwen3-8B edit
+1.90x/doc 2.94x/longdoc 1.09x; Qwen3-4B edit 1.38x/doc 1.94x/longdoc 1.12x; open-ended 0.84-0.99x.
+Conclusion unchanged (PLD is the one real win; both 8B meet 1.3-1.8x on copy-heavy) but now
+internally consistent and correctly labeled. Also verified (zero-risk recon) the kernel frontier:
+fused-KV-SDPA community kernels (mlx-qsdpa/turboquant) are MEMORY tools, ~0.5-0.78x FP16 on GQA =>
+no universal speed win there either; MLX qmv is already dequant-optimal. Net: no universal decode
+speed win at flag OR kernel level — triply confirmed.
+
 ## [2026-06-06 ~03:50] e15a PLD on Qwen3-8B-4bit (adaptive) — KEPT (confirms 2nd 8B target)
 Adaptive PLD, 6 paired rounds, gen 224. Results: edit 1.76x (accept 60%), doc 2.33x (accept
 75%) — both EXCEED the mission target; rag 0.90x, code 0.92x, essay 0.96x (open-ended,

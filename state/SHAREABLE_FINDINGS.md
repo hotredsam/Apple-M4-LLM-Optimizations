@@ -11,12 +11,15 @@ written so a stranger with the same machine can reproduce it. This is what gets 
 - **The one win that works at the flag/Python level on this machine: PLD (prompt-lookup
   decoding).** It is the only large, reproducible, quality-preserving decode speedup reachable
   without rebuilding MLX's Metal kernels. It is workload-dependent (input-grounded tasks only):
-  - Llama-3.2-3B-4bit, code/doc EDIT task: **2.3-2.4x effective** (24.0 -> 57.2 tok/s), 64%
-    draft acceptance, argmax-faithful.
-  - Meta-Llama-3.1-8B-4bit (adaptive PLD, max_draft=24): EDIT **1.46x**, DOC **2.05x**,
-    realistic RAG-quote **1.34x (bit-exact)** — in/above the mission's 1.3-1.8x target.
-  - Qwen3-8B-4bit (adaptive PLD, max_draft=24): EDIT **2.09x**, DOC **2.94x** (it copies input
-    most literally). 8B copies less literally than 3B but still clears the goal on these tasks.
+  All numbers below are the CANONICAL config — adaptive PLD, max_draft=24, ngram_max=3, 6 paired
+  rounds, effective tok/s — the same config the tools default to (one source of truth, ledger-backed):
+  - Meta-Llama-3.1-8B-4bit: EDIT **1.45x**, DOC **2.02x**, realistic RAG-quote (longdoc) **1.27x**
+    — at/above the mission's 1.3-1.8x target on the copy-heavy cases.
+  - Qwen3-8B-4bit: EDIT **1.90x**, DOC **2.94x**, RAG-quote **1.09x** (it copies input most
+    literally → the biggest edit/doc wins).
+  - Qwen3-4B-4bit: EDIT **1.38x**, DOC **1.94x**, RAG-quote **1.12x**.
+  - Llama-3.2-3B-4bit: edit-only smoke runs gave **~2.3-2.9x** (small models copy most); no full
+    canonical sweep was run for the 3B.
 - **There is NO universal decode-speed win on this machine — at the flag OR kernel level
   (verified, not just assumed).** The base M4 at 4-bit is dequant/compute-bound (not
   bandwidth-bound) and long-context effective tok/s is prefill-dominated. Three independent
@@ -31,34 +34,34 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   byte/dequant-level decode speedups are essentially tapped out on this hardware+model class. The
   next real frontier is algorithmic (better speculation/drafting) or the M5's matmul units.
 
-## PLD per-model / per-workload results (adaptive PLD, max_draft=24, paired, temp 0, effective tok/s)
-| model | edit | doc | longdoc(RAG-quote) | code | rag | essay |
-|-------|------|-----|--------------------|------|-----|-------|
-| Llama-3.2-3B-4bit | 2.3-2.9x | — | — | (loss) | — | ~neutral |
-| Qwen3-4B-4bit | **1.51x** | **1.84x** | 1.08x | 0.89x | — | 0.94x |
-| Meta-Llama-3.1-8B-4bit | **1.46x** | **2.05x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
-| Qwen3-8B-4bit | **2.09x** | **2.94x** | (n/a) | 0.92x | 0.90x | 0.96x |
-Params (tuned): **max_draft=24, ngram_max=3** are the measured sweet spots. ngram_max sweep on
-Qwen3-8B doc: ng2=2.60x, ng3=2.94x, ng4=2.80x (3 is best). max_draft sweep: md8=1.59x,
-md16=2.31x, md24=2.94x, md32=2.19x (24 is best; beyond it the verify forward costs more than the
-extra acceptance buys). All FOUR target models characterized. Win is driven by how verbatim the model reproduces input
-(Qwen3-8B copies most → biggest wins); every model wins on copy-heavy edit/doc, ~neutral on
-open-ended (adaptive). longdoc(RAG-quote) win shrinks on faster/smaller models (4B 1.08x: higher
-relative per-forward overhead, lower acceptance) but holds on 8B (Llama 1.34x bit-exact).
-Tuning lifted the old default (md12): Qwen3-8B doc 2.33x->2.94x, edit 1.76x->2.09x; Llama-8B
-edit 1.36x->1.46x, doc 1.87x->2.05x. Acceptance drives it: edit/doc accept 50-82% on 8B
-(Qwen3-8B copies most literally); open-ended accept 0-11% (PLD ~neutral with adaptive). Both 8B
-mission targets MEET/EXCEED the 1.3-1.8x goal on input-grounded workloads. "loss"/"neutral" =
-adaptive keeps it near plain; non-adaptive loses 25-30% on open-ended.
+## PLD per-model / per-workload results — CANONICAL (adaptive=1, max_draft=24, ngram_max=3, 6 paired rounds, effective tok/s)
+| model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
+|-------|------|-----|---------------------|------|-------|---------------------------|
+| Qwen3-4B-4bit | **1.38x** | **1.94x** | **1.12x** | 0.84x | 0.99x | kept / kept / kept |
+| Meta-Llama-3.1-8B-4bit | **1.45x** | **2.02x** | **1.27x** | 0.93x | 0.91x | kept / kept / kept |
+| Qwen3-8B-4bit | **1.90x** | **2.94x** | **1.09x** | 0.92x | 0.97x | kept / kept / kept |
+| Llama-3.2-3B-4bit | ~2.3-2.9x* | — | — | — | ~neutral* | *edit-only smoke, no full sweep |
+Every number is from one config (the tool defaults) and is logged to the ledger with a matching
+results/e15a_*.json. KEEP rule: speedup>=1.05 AND paired t>2.5. Keepers = edit/doc/longdoc on all
+three swept models; code/essay REVERTED (0.84-0.99x — near-neutral; the open-ended floor, slightly
+negative on the fast 4B where probe overhead bites). Win scales with how verbatim the model copies
+its input (Qwen3-8B copies most → biggest edit/doc wins); accept rates: edit/doc 34-61%, longdoc
+~20%, open-ended 0-9%.
+- Quality: argmax-faithful (only ever emits the model's argmax). The `lossless` column in the raw
+  JSON is BIT-EXACTness vs sequential greedy (1.0 = identical); it is often <1.0 (FP batch-vs-
+  sequential branch divergence) WITHOUT any quality loss — see Quality note in the writeup.
+- Config selection (how 24/3 were chosen, on Qwen3-8B doc): max_draft sweep md8=1.59x, md16=2.31x,
+  md24=2.94x, md32=2.19x (24 best); ngram_max sweep ng2=2.60x, ng3=2.94x, ng4=2.80x (3 best). The
+  sweeps were run non-adaptive; the canonical table above re-ran the chosen 24/3 WITH adaptive.
 
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
-| e15a | **PLD (prompt-lookup decoding), adaptive, md24** | up to +194% (Qwen3-8B doc 2.94x) · +109% (Qwen3-8B edit) · +46–105% (Llama-3.1-8B edit/doc) · +130–190% (3B edit) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; adaptive keeps open-ended at ~0.9-1.0x |
+| e15a | **PLD (prompt-lookup decoding), adaptive, md24** | up to +194% (Qwen3-8B doc 2.94x) · +90% (Qwen3-8B edit 1.90x) · +45–102% (Llama-3.1-8B edit 1.45x / doc 2.02x) · +9–27% (longdoc/RAG-quote) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; adaptive keeps open-ended at ~0.84-0.99x |
 
-(e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results. The
-per-optimization writeup below shows the md12 measurement journey + the adaptive insight; the
-table above has the final TUNED md24 headline numbers.)
+(e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results. All PLD numbers
+here are the single canonical config — adaptive, max_draft=24, ngram_max=3 — matching the ledger
+and results/e15a_*.json.)
 
 ## Per-optimization writeups
 ### e15a — PLD (prompt-lookup / n-gram self-speculative decoding)
@@ -77,22 +80,23 @@ table above has the final TUNED md24 headline numbers.)
 - **The change (exact):** mlx-lm 0.31.3 has NO native PLD (its speculative_generate_step needs
   a draft model). Implemented in harness/pld_bench.py (functions pld_lookup + pld_generate),
   using mlx_lm.models.cache.make_prompt_cache / trim_prompt_cache for the accept/rollback. No
-  MLX rebuild. Knobs: ngram_max (3), ngram_min (1), max_draft (10-12); adaptive mode
-  (sticky skip-when-copy-poor + periodic re-probe) bounds the open-ended-workload downside.
-- **Measured on this machine (paired, temp 0):**
-  - Llama-3.2-3B-4bit EDIT (code-fix-verbatim, ~240-tok prompt, gen 200): plain 24.0 ->
-    PLD 57.2 tok/s = **2.38x**; decode-only 25.8 -> 70.5; acceptance 64%; 5.56 tokens/forward.
-  - Meta-Llama-3.1-8B-4bit, ADAPTIVE PLD (gen 224, 6 paired rounds) — canonical:
-    EDIT 12.1 -> 16.5 (**1.36x**, accept 50%, lossless=bit-exact);
-    DOC  12.7 -> 23.7 (**1.87x**, accept 49%, argmax-faithful/FP-divergent);
-    code 0.97x, rag 0.93x, essay 0.89x (open-ended: near-neutral with adaptive).
-    Non-adaptive was worse on BOTH ends (edit 1.15x, doc 1.44x, but rag/code/essay 0.70-0.74x):
-    adaptive skips the non-copy preamble and only drafts copy regions, so it raises the
-    copy-heavy speedup AND shrinks the open-ended loss. Use adaptive.
-  - Qwen3-8B-4bit, ADAPTIVE PLD (same protocol): EDIT 11.6 -> 20.4 (**1.76x**, accept 60%);
-    DOC 11.9 -> 27.6 (**2.33x**, accept 75%); open-ended code 0.92x / rag 0.90x / essay 0.96x.
-    Qwen3-8B copies input more literally than Llama-3.1-8B, so its PLD wins are larger — the
-    win scales with how verbatim the model reproduces its input.
+  MLX rebuild. Knobs (canonical): ngram_max=3, ngram_min=1, max_draft=24, adaptive=1 (sticky
+  skip-when-copy-poor + periodic re-probe bounds the open-ended-workload downside). These are the
+  tool defaults.
+- **Measured on this machine (CANONICAL: adaptive=1, max_draft=24, ngram_max=3, gen 224, 6 paired
+  rounds, effective tok/s; matches the table + ledger + results/e15a_*.json):**
+  - Meta-Llama-3.1-8B-4bit: EDIT 12.5 -> 18.1 (**1.45x**, accept 35%); DOC 12.6 -> 25.5
+    (**2.02x**, accept 34%, tok/fwd 3.73); longdoc/RAG-quote 11.4 -> 14.5 (**1.27x**, accept 20%);
+    code 0.93x, essay 0.91x (open-ended, reverted).
+  - Qwen3-8B-4bit: EDIT 11.9 -> 22.6 (**1.90x**, accept 47%); DOC 11.5 -> 33.7 (**2.94x**,
+    accept 61%, tok/fwd 4.98); longdoc 1.09x; code 0.92x, essay 0.97x. Copies input most
+    literally → biggest edit/doc wins.
+  - Qwen3-4B-4bit: EDIT **1.38x**, DOC **1.94x**, longdoc **1.12x**; code 0.84x, essay 0.99x.
+  - Llama-3.2-3B-4bit: edit-only smoke ~2.3-2.9x (no full canonical sweep).
+  NOTE on adaptive: it matters most on MIXED workloads — it skips non-copy regions (e.g. an
+  instruction preamble) and only drafts copy regions, raising the copy-heavy speedup AND keeping
+  open-ended near-neutral. Non-adaptive PLD loses 25-30% on open-ended workloads; adaptive holds
+  ~0.84-0.99x. Use adaptive (the default).
 - **Quality:** Argmax-faithful by construction (only ever emits the model's argmax). NOT
   bit-identical to sequential greedy: the batched verify forward has different FP rounding and
   can take an equally-valid alternative greedy branch on a rare near-tie (observed on the doc
@@ -100,12 +104,13 @@ table above has the final TUNED md24 headline numbers.)
   quality-neutral (same model distribution), the same property all speculative decoders have.
 - **Stacks with:** prefill_step_size tuning (e16, orthogonal: PLD speeds decode, e16 speeds
   prefill). Does NOT stack usefully with KV quant (reverted). 
-- **Reproduce:**
-  `python harness/pld_bench.py --model mlx-community/Llama-3.2-3B-Instruct-4bit --context 0 \
-     --workload edit --gen 200 --rounds 4 --ngram-max 3 --max-draft 12`
-  (workloads edit/doc are in harness/workloads/prompts.jsonl; --context 0 = no filler padding).
-  Full per-workload sweep + ledger: `python runner/experiments/e15a_run.py --model <repo>
-  --workloads edit,doc,rag,code,essay --adaptive 1`.
+- **Reproduce** (defaults are the canonical config: adaptive=1, max_draft=24, ngram_max=3):
+  Quick A/B: `python harness/pld_bench.py --model mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
+     --context 0 --workload doc --gen 224 --rounds 6 --adaptive 1`
+  (workloads edit/doc/longdoc are in harness/workloads/prompts.jsonl; --context 0 = no filler).
+  Full per-model sweep + ledger: `python runner/experiments/e15a_run.py --model <repo>
+  --workloads edit,doc,longdoc,code,essay` (adaptive + md24 are the defaults).
+  Use it on your own prompt: `python runner/pld_decode.py --model <repo> --prompt-file P.txt --compare-plain`.
 - **Generality:** Helps MORE on bandwidth-richer Apple Silicon? No — PLD's relative win is
   LARGEST where per-forward cost is dominated by fixed weight-read/dequant (base M4). It helps
   any Apple Silicon on input-grounded tasks; the win shrinks as models get larger/less-copying
