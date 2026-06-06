@@ -27,8 +27,8 @@ written so a stranger with the same machine can reproduce it. This is what gets 
 | model | edit | doc | longdoc(RAG-quote) | code | rag | essay |
 |-------|------|-----|--------------------|------|-----|-------|
 | Llama-3.2-3B-4bit | 2.38x | — | — | (loss) | — | ~neutral |
-| Meta-Llama-3.1-8B-4bit | **1.36x** | **1.87x** | (pending) | 0.97x | 0.93x | 0.89x |
-| Qwen3-8B-4bit | **1.76x** | **2.33x** | (pending) | 0.92x | 0.90x | 0.96x |
+| Meta-Llama-3.1-8B-4bit | **1.36x** | **1.87x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
+| Qwen3-8B-4bit | **1.76x** | **2.33x** | (n/a) | 0.92x | 0.90x | 0.96x |
 Acceptance drives it: edit/doc accept 50-75% on 8B (Qwen3-8B copies most literally); open-ended
 accept 0-11% (PLD ~neutral with adaptive). Both 8B mission targets MEET/EXCEED the 1.3-1.8x
 goal on input-grounded workloads. "loss"/"neutral" = adaptive keeps it near plain; non-adaptive
