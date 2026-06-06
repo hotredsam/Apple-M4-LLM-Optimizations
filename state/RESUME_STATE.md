@@ -53,6 +53,12 @@ forward passes) so it beats the dequant wall. Reviewed correct by subagent.
 - SHAREABLE_FINDINGS.md PLD writeup is DRAFTED (update 8B table with canonical adaptive numbers
   when bouqkh9vm finishes).
 
+## PLD TUNED: max_draft=24 is optimal (was 12) — Qwen3-8B doc 2.33x -> 2.94x (bit-exact)
+max_draft sweep (Qwen3-8B doc): md8=1.59x, md16=2.31x, md24=2.94x, md32=2.19x. Optimum 24:
+beyond it the longer verify forward costs more than the extra acceptance. Confirming md24 on
+other keepers (task b0why7gg4). If broadly better, update default max_draft 12->24 in
+pld_bench/e15a_run/pld_decode and refresh the findings table.
+
 ## PLD CONFIRMED ON BOTH 8B TARGETS (adaptive, paired, effective tok/s) — meets mission goal
 - Llama-3.1-8B: edit 1.36x, doc 1.87x; open-ended 0.89-0.97x. Qwen3-8B: edit 1.76x, doc 2.33x;
   open-ended 0.90-0.96x. 3B edit 2.38x. Win scales with how verbatim the model copies input.
