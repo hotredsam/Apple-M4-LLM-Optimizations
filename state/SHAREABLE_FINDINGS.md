@@ -184,6 +184,10 @@ paired harness. Source for the kernel/issue facts: github ml-explore/mlx issue #
   ramp). bf16 reference for 3B/4B; greedy determinism verified.
 - Reproducing on a quiet machine (quit Ollama/Docker/VMs) will TIGHTEN the noise floor and let
   smaller (sub-5%) wins be resolved — recommended if you extend this work.
+- Trust the EFFECTIVE tok/s headline. The secondary decode-only tok/s is a rough indicator only:
+  its first-token boundary is counted slightly differently for plain (−1 token) vs PLD (−1..few),
+  so plain-vs-PLD decode-only deltas are mildly skewed (effective is unaffected — it's a clean
+  output_tokens/total_wall ratio). SEM/t-stats use sample stdev (n−1) after a 2026-06 audit fix.
 
 ## Caveats
 - Numbers are for this exact machine/build; re-measure on yours. Effective tok/s (incl.
