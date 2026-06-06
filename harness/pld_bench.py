@@ -188,7 +188,7 @@ def main():
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--cooldown", type=float, default=4.0)
     ap.add_argument("--workload", default="code",
-                    choices=["chat", "code", "rag", "essay", "edit", "doc"])
+                    choices=["chat", "code", "rag", "essay", "edit", "doc", "longdoc"])
     ap.add_argument("--ngram-min", type=int, default=1, dest="ngram_min")
     ap.add_argument("--ngram-max", type=int, default=3, dest="ngram_max")
     ap.add_argument("--max-draft", type=int, default=10, dest="max_draft")

@@ -146,7 +146,7 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--cooldown", type=float, default=10.0, help="seconds between runs")
     ap.add_argument("--workload", default="chat",
-                    choices=["chat", "code", "rag", "essay", "edit", "doc"])
+                    choices=["chat", "code", "rag", "essay", "edit", "doc", "longdoc"])
     ap.add_argument("--kv-bits", type=int, default=None)
     ap.add_argument("--kv-group-size", type=int, default=None)
     ap.add_argument("--quantized-kv-start", type=int, default=None)
