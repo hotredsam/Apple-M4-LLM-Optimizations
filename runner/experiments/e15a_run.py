@@ -51,17 +51,19 @@ def match_prefix_frac(a, b):
     return 1.0
 
 
-def run_workload(model, tokenizer, wl, gen, rounds, cooldown, ngram_min, ngram_max, max_draft):
+def run_workload(model, tokenizer, wl, gen, rounds, cooldown, ngram_min, ngram_max, max_draft,
+                 adaptive=True):
     prompt = load_prompts(wl, 0)  # natural length, no filler padding
     pids = tokenizer.encode(prompt)
     # warmup
     plain_generate(model, pids, 16)
-    pld_generate(model, pids, 16, ngram_min, ngram_max, max_draft)
+    pld_generate(model, pids, 16, ngram_min, ngram_max, max_draft, adaptive=adaptive)
     pe, de, pd, dd, accs, tpf, mfs = [], [], [], [], [], [], []
     for r in range(rounds):
         pg, ps = plain_generate(model, pids, gen)
         time.sleep(cooldown)
-        dg, ds = pld_generate(model, pids, gen, ngram_min, ngram_max, max_draft)
+        dg, ds = pld_generate(model, pids, gen, ngram_min, ngram_max, max_draft,
+                              adaptive=adaptive)
         pe.append(ps["effective"]); de.append(ds["effective"])
         pd.append(ps["decode"]); dd.append(ds["decode"])
         accs.append(ds["accept_rate"]); tpf.append(ds["tokens_per_forward"])
@@ -116,6 +118,8 @@ def main():
     ap.add_argument("--ngram-min", type=int, default=1, dest="ngram_min")
     ap.add_argument("--ngram-max", type=int, default=3, dest="ngram_max")
     ap.add_argument("--max-draft", type=int, default=12, dest="max_draft")
+    ap.add_argument("--adaptive", type=int, default=1,
+                    help="1=adaptive (skip drafting when copy-poor, no-downside); 0=always draft")
     args = ap.parse_args()
 
     mp = resolve(args.model)
@@ -126,7 +130,8 @@ def main():
     for wl in args.workloads.split(","):
         print(f"\n>>> PLD workload={wl}")
         res = run_workload(model, tokenizer, wl, args.gen, args.rounds, args.cooldown,
-                           args.ngram_min, args.ngram_max, args.max_draft)
+                           args.ngram_min, args.ngram_max, args.max_draft,
+                           adaptive=bool(args.adaptive))
         status = log_ledger(args.model, wl, res)
         res["status"] = status
         results.append(res)
