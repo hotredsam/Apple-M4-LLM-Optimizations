@@ -146,14 +146,33 @@ def main():
                     help="on-disk weight GB for effective-bandwidth calc (else inferred)")
     ap.add_argument("--label", default="", help="free-text experiment label for the ledger")
     ap.add_argument("--out", default=None, help="path to write JSON result")
+    ap.add_argument("--warmup", type=int, default=1,
+                    help="discarded warmup generations before measured runs "
+                         "(absorbs Metal kernel compile + GPU clock ramp + cold caches)")
+    ap.add_argument("--wired-limit-gb", type=float, default=None, dest="wired_limit_gb",
+                    help="mx.set_wired_limit(GB) to keep weights resident and avoid swap "
+                         "thrash on this 16GB machine (max recommended working set ~11.8GB)")
     args = ap.parse_args()
 
     from mlx_lm import load
+    import mlx.core as mx
+    if args.wired_limit_gb:
+        try:
+            prev = mx.set_wired_limit(int(args.wired_limit_gb * (1024**3)))
+            print(f"  set_wired_limit -> {args.wired_limit_gb:.1f} GB (prev {prev/1024**3:.2f} GB)")
+        except Exception as e:
+            print(f"  WARNING: set_wired_limit({args.wired_limit_gb}GB) failed: {e}")
     t0 = _now()
     model, tokenizer = load(args.model)
     load_s = _now() - t0
 
     prompt = load_prompts(args.workload, args.context)
+
+    # Warmup: compile kernels, ramp GPU clocks, warm caches. Discarded, not measured.
+    # docs/04 requires "first run discarded or consistent warmup" — this enforces it.
+    for _ in range(max(0, args.warmup)):
+        run_once(model, tokenizer, prompt, min(args.gen, 64), args.kv_bits,
+                 args.kv_group_size, args.quantized_kv_start)
 
     runs = []
     for i in range(args.runs):
@@ -205,6 +224,8 @@ def main():
         "kv_bits": args.kv_bits,
         "kv_group_size": args.kv_group_size,
         "quantized_kv_start": args.quantized_kv_start,
+        "warmup": args.warmup,
+        "wired_limit_gb": args.wired_limit_gb,
         "label": args.label,
         "runs": runs,
         "load_s": load_s,
