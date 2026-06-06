@@ -6,6 +6,33 @@ The goal is to discover a collection of **small, individually-modest (1–10%), 
 
 This repo is built to be **pointed at an autonomous agent (Claude Code)** that runs for **2+ days**, surviving the rolling 5-hour usage windows via auto-resume. All durable state lives on disk, so a cold agent can read the repo and know exactly where it is.
 
+## Results so far (2026-06-06) — full writeup in `state/SHAREABLE_FINDINGS.md`
+**The one reachable, flag/Python-level win is PLD (Prompt-Lookup Decoding).** It is lossless
+(argmax-faithful), needs no draft model, and accelerates *input-grounded* tasks (code-editing,
+doc-editing, RAG-with-quoting, summarize-extract) where the output copies spans of the input:
+
+| model | code/doc edit | RAG-quote (realistic) | open-ended (chat/essay) |
+|-------|--------------|-----------------------|--------------------------|
+| Llama-3.2-3B-4bit | **2.3–2.9×** | — | ~neutral |
+| Meta-Llama-3.1-8B-4bit | **1.36–1.87×** | **1.34× (bit-exact)** | ~0.9–1.0× (adaptive) |
+| Qwen3-8B-4bit | **1.76–2.33×** | — | ~0.9–1.0× (adaptive) |
+
+Both 8B mission targets meet/exceed the 1.3–1.8× goal on input-grounded workloads. Use it:
+```bash
+python runner/pld_decode.py --model mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
+    --prompt-file your_prompt.txt --compare-plain
+```
+**Honest negatives (don't repeat these):** KV-cache quant (`--kv-bits 8`) is net **−14%**
+effective on this machine (non-fused quant tax; raises peak memory); `prefill_step_size` tuning
+is a no-op (default already optimal); forced wired memory hurts. Catalog items e03 (kill
+per-layer sync) and e14 (keep weights resident) are **already done by mlx-lm**.
+
+**Why so few flag-level wins:** the base M4 at 4-bit is **dequant/compute-bound** (not
+bandwidth-bound; ~45–55% of the bandwidth ceiling), and long-context effective tok/s is
+**prefill-dominated**. So byte-cutting tricks underperform and the real decode lever (in-loop
+dequant minimization) needs a **from-source MLX Metal-kernel build** — documented as the next
+opportunity in `state/SHAREABLE_FINDINGS.md` (Future work).
+
 ## Target machine (do not assume — verify)
 Base **M4 Mac mini** (`Mac16,10`), 16 GB unified memory, 10-core GPU (Apple family 9), 4P+6E CPU, 120 GB/s spec (~100 GB/s achievable), Metal 4 (no M5 matmul accelerators), macOS 26.x, 16 KB page, 128 B cache line, 16 MB shared L2, 32-wide SIMD. Run `python harness/sysinfo.py` first; it will refuse to proceed if the machine is a Pro/Max or otherwise mismatched.
 

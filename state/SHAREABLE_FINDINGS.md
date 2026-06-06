@@ -119,6 +119,19 @@ loses 25-30% on open-ended.
   stability on this swap-saturated box (3B@2048 spread 8.6% -> 16.7%): evicting other apps
   causes churn. mlx-lm already sets the right wired limit during generation anyway.
 
+## Future work (the highest-value remaining opportunity, NOT attempted here — and why)
+The bound analysis says the base M4 at 4-bit is **dequant/compute-bound**, so the biggest
+*universal* decode win would be **e09: minimizing dequantization instructions in the quantized
+matvec (qmv) Metal kernel** (and a fused dequant+SDPA over quantized KV, mlx #3404, which would
+also flip e01/KV-quant from a loss to a win). These require a **from-source MLX build** (the pip
+wheel ships compiled Metal kernels — no flag reaches them). Not attempted in this run because:
+(1) building MLX (C++ + Metal) on this loaded, swap-saturated 16 GB machine risks thrashing the
+very resource being measured; (2) each kernel iteration is a full rebuild; (3) the measurement
+noise floor here is ~5%, so a 5–10% kernel gain may not be resolvable without first quieting the
+machine. Recommended setup for whoever picks this up: quiesce background apps (frees ~5 GB; see
+Methodology), build MLX from source, instrument `quantized_matmul`/qmv, and use the paired
+`harness/ab_bench.py` to gate. This is the path to a universal (not workload-specific) speedup.
+
 ## Methodology (why these numbers are trustworthy on a noisy machine)
 - This base M4 ran a full desktop during measurement (Ollama ~3.6 GB resident, other agents,
   Docker/VM; swap saturated), so ABSOLUTE tok/s drifts 5-25% run-to-run. We therefore decide
