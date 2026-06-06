@@ -25,11 +25,23 @@ Canonical config (the tool defaults): adaptive=1, max_draft=24, ngram_max=3; eff
 | Llama-3.2-3B-4bit | ~2.3–2.9× (smoke) | — | — | ~neutral |
 
 Both 8B mission targets meet/exceed the 1.3–1.8× goal on the copy-heavy edit/doc workloads; the
-realistic RAG-quote case is 1.09–1.27×; open-ended is near-neutral (adaptive bounds the downside).
-Use it:
+realistic RAG-quote case is 1.09–1.27×. PLD is ~neutral on open-ended — which is covered by the
+**second keeper**:
+
+**Open-ended generation (chat/essay) → draft-model speculative decoding.** Llama-3.2-1B drafting
+Llama-3.1-8B (num_draft 1–2) gives **essay 1.29× / chat 1.19×** (lossless), exactly where PLD
+can't help. So the two keepers cover both regimes:
+- **copy-heavy** (code/doc-edit, RAG-quote) → **PLD** (1.45–2.94×)
+- **open-ended** (chat/essay) → **draft-SD** (1.05–1.29×)
+
+Use them:
 ```bash
+# copy-heavy:
 python runner/pld_decode.py --model mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
     --prompt-file your_prompt.txt --compare-plain
+# open-ended:
+python harness/sd_bench.py --target mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
+    --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2
 ```
 **Honest negatives (don't repeat these):** KV-cache quant (`--kv-bits 8`) is net **−14%**
 effective on this machine (non-fused quant tax; raises peak memory); `prefill_step_size` tuning

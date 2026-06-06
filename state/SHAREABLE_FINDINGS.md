@@ -8,11 +8,13 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   (25D125), MLX 0.31.2 / mlx-lm 0.31.3. All numbers measured ON THIS machine, batch=1,
   temperature 0, under realistic background load (so absolute tok/s carries ~5-15% spread;
   keep/revert decisions use PAIRED interleaved A/B which cancels that — see Methodology).
-- **The one win that works at the flag/Python level on this machine: PLD (prompt-lookup
-  decoding).** It is the only large, reproducible, quality-preserving decode speedup reachable
-  without rebuilding MLX's Metal kernels. It is workload-dependent (input-grounded tasks only):
-  All numbers below are the CANONICAL config — adaptive PLD, max_draft=24, ngram_max=3, 6 paired
-  rounds, effective tok/s — the same config the tools default to (one source of truth, ledger-backed):
+- **TWO reachable, lossless, flag/Python-level wins that COVER COMPLEMENTARY workload regimes**
+  (no MLX kernel rebuild): **PLD (prompt-lookup decoding)** for input-grounded/copy-heavy tasks,
+  and **draft-model speculative decoding** for open-ended generation. Together they give a
+  quality-preserving (argmax-faithful) speedup across BOTH regimes — PLD where the output copies
+  the input, draft-SD where it doesn't.
+- **PLD** numbers below are the CANONICAL config — adaptive, max_draft=24, ngram_max=3, 6 paired
+  rounds, effective tok/s — the tool defaults (one source of truth, ledger-backed):
   - Meta-Llama-3.1-8B-4bit: EDIT **1.45x**, DOC **2.02x**, realistic RAG-quote (longdoc) **1.27x**
     — at/above the mission's 1.3-1.8x target on the copy-heavy cases.
   - Qwen3-8B-4bit: EDIT **1.90x**, DOC **2.94x**, RAG-quote **1.09x** (it copies input most
@@ -20,19 +22,30 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   - Qwen3-4B-4bit: EDIT **1.38x**, DOC **1.94x**, RAG-quote **1.12x**.
   - Llama-3.2-3B-4bit: edit-only smoke runs gave **~2.3-2.9x** (small models copy most); no full
     canonical sweep was run for the 3B.
-- **There is NO universal decode-speed win on this machine — at the flag OR kernel level
-  (verified, not just assumed).** The base M4 at 4-bit is dequant/compute-bound (not
-  bandwidth-bound) and long-context effective tok/s is prefill-dominated. Three independent
+- **draft-model SD** (Llama-3.2-1B drafting Meta-Llama-3.1-8B, shared tokenizer, low num_draft)
+  covers OPEN-ENDED generation where PLD is neutral: ESSAY **1.29x** (nd=2), CHAT **1.19x** (nd=1),
+  both lossless/argmax-faithful, paired t>3. Optimum num_draft is LOW (1-2) here — higher nd
+  raises acceptance but COSTS more (the draft forwards + larger verify outweigh it on a
+  dequant-bound GPU): essay nd1/2/4/6/8 = 1.16/1.29/1.10/0.95/0.81x. Needs +0.66 GB for the 1B
+  draft (fine at short/medium ctx). The win tracks draft↔target agreement (predictable structured
+  generation → bigger win; diverse/creative → shrinks toward neutral). This FALSIFIES the catalog's
+  ~1.0x prediction for draft-SD, which assumed a bandwidth-bound machine; this one is dequant-bound,
+  so amortizing the expensive 8B verify over a cheap 1B draft's accepted tokens pays off.
+- **No SINGLE universal lever exists — but PLD + draft-SD TOGETHER give a lossless speedup across
+  both workload regimes** (copy-heavy via PLD 1.45-2.94x; open-ended via draft-SD 1.05-1.29x). The
+  base M4 at 4-bit is dequant/compute-bound (not bandwidth-bound) and long-context effective tok/s
+  is prefill-dominated. Three independent
   checks confirm the wall: (a) KV quant is net-NEGATIVE on speed here (measured e01: -13.8%),
   and the fused-KV-SDPA kernels that would "fix" it run at ~0.5-0.78x FP16 on GQA models — a
   memory tool, not a speed win (verified from mlx-qsdpa + turboquant-mlx benchmarks); (b) MLX's
   4-bit qmv kernel is already dequant-optimal (read the source — in-place nibble masks + input
   pre-scaling + scale-per-group + simd_sum), so the catalog's "minimize dequant" lever has little
   headroom; (c) prefill is compute-bound so chunk-size tuning is a no-op (e16). The honest
-  aggregate story: a big LOSSLESS win on copy-heavy workloads via PLD (pass reduction, the one
-  lever that beats a dequant-bound wall); ~neutral elsewhere; and a well-founded conclusion that
-  byte/dequant-level decode speedups are essentially tapped out on this hardware+model class. The
-  next real frontier is algorithmic (better speculation/drafting) or the M5's matmul units.
+  aggregate story: BYTE/DEQUANT-level decode speedups are essentially tapped out on this
+  hardware+model class — but PASS-REDUCTION (speculation) is NOT, and is the one family that beats
+  a dequant-bound wall. PLD exploits it for copy-heavy work; draft-SD exploits it for open-ended.
+  Together they speed up both regimes losslessly; the further frontier is better drafting (e.g. a
+  trained EAGLE-style head, tree attention) or the M5's matmul units.
 
 ## PLD per-model / per-workload results — CANONICAL (adaptive=1, max_draft=24, ngram_max=3, 6 paired rounds, effective tok/s)
 | model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
@@ -57,7 +70,8 @@ its input (Qwen3-8B copies most → biggest edit/doc wins); accept rates: edit/d
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
-| e15a | **PLD (prompt-lookup decoding), adaptive, md24** | up to +194% (Qwen3-8B doc 2.94x) · +90% (Qwen3-8B edit 1.90x) · +45–102% (Llama-3.1-8B edit 1.45x / doc 2.02x) · +9–27% (longdoc/RAG-quote) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; adaptive keeps open-ended at ~0.84-0.99x |
+| e15a | **PLD (prompt-lookup decoding), adaptive, md24** | up to +194% (Qwen3-8B doc 2.94x) · +90% (Qwen3-8B edit 1.90x) · +45–102% (Llama-3.1-8B edit 1.45x / doc 2.02x) · +9–27% (longdoc/RAG-quote) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | COPY-HEAVY / input-grounded workloads; adaptive keeps open-ended at ~0.84-0.99x |
+| e15-draft | **draft-model SD (Llama-3.2-1B → 8B), num_draft 1-2** | OPEN-ENDED: essay +29% (1.29x) · chat +19% (1.19x) | argmax-faithful (lossless in distribution) | mlx-lm native (`draft_model=`) | OPEN-ENDED generation (PLD's gap); +0.66 GB for the draft; low num_draft only; win tracks draft↔target agreement |
 
 (e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results. All PLD numbers
 here are the single canonical config — adaptive, max_draft=24, ngram_max=3 — matching the ledger
@@ -117,6 +131,36 @@ and results/e15a_*.json.)
   and as the machine becomes more compute-rich. Recommend: enable for code-editing/IDE,
   doc-editing, RAG-with-quoting, summarize-extract; disable (or use adaptive) for open-ended
   chat/essay where it can cost ~10-25%.
+
+### e15-draft — draft-model speculative decoding (the open-ended complement to PLD)
+- **What it is / mechanism:** Native mlx-lm speculative decoding — a small draft model proposes
+  num_draft tokens, the target verifies them in ONE forward and accepts the longest greedy-matching
+  prefix (+1 bonus); rejects roll back the cache. Unlike PLD (which copies n-grams from the input),
+  the draft MODEL generates proposals from scratch, so it works on OPEN-ENDED generation where
+  there's nothing to copy. Lossless in distribution (argmax-faithful, same accept rule as PLD).
+- **The change (exact):** `stream_generate(model, tok, prompt, draft_model=<draft>,
+  num_draft_tokens=K)`. Draft must share the target's tokenizer. Here: Llama-3.2-1B-Instruct-4bit
+  (0.66 GB) drafting Meta-Llama-3.1-8B-Instruct-4bit. Harness: harness/sd_bench.py (paired).
+- **Measured (1B→8B, paired, effective tok/s):** ESSAY 11.6→14.9 = **1.29x** (nd=2, +30.5%, t=22,
+  accept_frac 60%); CHAT 11.7→13.9 = **1.19x** (nd=1, +14.9%, t=3.7, accept_frac 41%). Peak 5.0 GB.
+- **num_draft is the key knob and the optimum is LOW (1-2) on this dequant-bound machine** — higher
+  nd raises the accepted FRACTION but lowers throughput because the extra draft forwards + larger
+  verify cost more than the added acceptance buys: essay nd1/2/4/6/8 = 1.16/1.29/1.10/0.95/0.81x;
+  chat nd1/2/4 = 1.19/1.05/0.78x. Default nd=2 (essay-peak, chat-positive); use nd=1 for less
+  predictable generation.
+- **Why it works here (vs the catalog's ~1.0x guess):** that guess assumed a bandwidth-bound
+  machine where the draft competes for the bus. This machine is DEQUANT-bound: the 8B verify
+  forward over k+1 tokens dequantizes the weights once, and a cheap 1B draft (≈1/8 the weights)
+  adds little — so accepted drafts are nearly free and the amortization nets a win.
+- **Limits / honesty:** modest (1.05-1.29x) and workload-sensitive — it tracks draft↔target
+  agreement, so it shrinks toward neutral on diverse/creative generation and could go slightly
+  negative if acceptance is very low (use nd=1 to bound the downside). Costs +0.66 GB (the draft)
+  — fine at short/medium context, but it worsens the 8B long-context memory ceiling. Only tested
+  on the Llama 1B→8B pair (shared tokenizer); a Qwen3-0.6B→Qwen3-8B pair would be the analogue
+  (not downloaded). Stacks conceptually with PLD by workload (route copy-heavy→PLD, open-ended→SD;
+  mlx-lm can't run both simultaneously in one call).
+- **Reproduce:** `python harness/sd_bench.py --target mlx-community/Meta-Llama-3.1-8B-Instruct-4bit
+  --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2 --pairs 6`.
 
 ## Negative results (so others don't repeat them)
 - **KV-cache quant (q8) is net-NEGATIVE on the base M4 with mlx-lm 0.31.3 (no fused kernel).**
