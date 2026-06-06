@@ -141,8 +141,13 @@ and results/e15a_*.json.)
 - **The change (exact):** `stream_generate(model, tok, prompt, draft_model=<draft>,
   num_draft_tokens=K)`. Draft must share the target's tokenizer. Here: Llama-3.2-1B-Instruct-4bit
   (0.66 GB) drafting Meta-Llama-3.1-8B-Instruct-4bit. Harness: harness/sd_bench.py (paired).
-- **Measured (1B→8B, paired, effective tok/s):** ESSAY 11.6→14.9 = **1.29x** (nd=2, +30.5%, t=22,
-  accept_frac 60%); CHAT 11.7→13.9 = **1.19x** (nd=1, +14.9%, t=3.7, accept_frac 41%). Peak 5.0 GB.
+- **Measured (paired, effective tok/s):**
+  - Llama-3.2-1B → Meta-Llama-3.1-8B: ESSAY 11.6→14.9 = **1.29x** (nd=2, +30.5%, t=22); CHAT
+    11.7→13.9 = **1.19x** (nd=1, +14.9%, t=3.7). Peak 5.0 GB.
+  - CROSS-FAMILY confirmation, Qwen3-0.6B → Qwen3-8B: ESSAY 10.3→12.1 = **1.18x** (nd=2, +13.9%,
+    t=2.9); nd=1 1.12x (t=2.6). CHAT 1.07x (nd=1) but t=1.1 — positive yet WITHIN NOISE at n=4
+    (chat is the less-predictable open-ended case; the reliable win is essay-style structured
+    generation). So the keeper generalizes across model families on predictable open-ended work.
 - **num_draft is the key knob and the optimum is LOW (1-2) on this dequant-bound machine** — higher
   nd raises the accepted FRACTION but lowers throughput because the extra draft forwards + larger
   verify cost more than the added acceptance buys: essay nd1/2/4/6/8 = 1.16/1.29/1.10/0.95/0.81x;
@@ -155,10 +160,10 @@ and results/e15a_*.json.)
 - **Limits / honesty:** modest (1.05-1.29x) and workload-sensitive — it tracks draft↔target
   agreement, so it shrinks toward neutral on diverse/creative generation and could go slightly
   negative if acceptance is very low (use nd=1 to bound the downside). Costs +0.66 GB (the draft)
-  — fine at short/medium context, but it worsens the 8B long-context memory ceiling. Only tested
-  on the Llama 1B→8B pair (shared tokenizer); a Qwen3-0.6B→Qwen3-8B pair would be the analogue
-  (not downloaded). Stacks conceptually with PLD by workload (route copy-heavy→PLD, open-ended→SD;
-  mlx-lm can't run both simultaneously in one call).
+  — fine at short/medium context, but it worsens the 8B long-context memory ceiling. Confirmed on
+  BOTH families (Llama 1B→8B and Qwen3 0.6B→8B) on essay; chat is positive but noisier. Stacks
+  conceptually with PLD by workload (route copy-heavy→PLD, open-ended→SD; mlx-lm can't run both
+  simultaneously in one call).
 - **Reproduce:** `python harness/sd_bench.py --target mlx-community/Meta-Llama-3.1-8B-Instruct-4bit
   --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2 --pairs 6`.
 
