@@ -1,0 +1,163 @@
+# Machine-readable optimization catalog. The agent updates status/result per item.
+# magnitude/maturity are HYPOTHESES (cross-platform evidence), not promises. See docs/03.
+# maturity: D=documented, R=reverse-engineered, S=speculative
+# bound: which limiter this targets (bandwidth | dequant | dispatch | occupancy | passes | latency)
+# status: queued | in-progress | kept | reverted | abandoned
+
+meta:
+  machine: "base M4 Mac mini (Mac16,10), 16GB, ~100 GB/s achievable, Metal 4, no M5 matmul"
+  models: [Qwen3-4B, Qwen3-8B, Llama-3.2-3B, Llama-3.1-8B]
+  headline_metric: effective_tokens_per_sec  # incl. prefill, batch=1
+  aggregate_target: "1.3x-1.8x at equal quality (KL gate)"
+
+items:
+  - id: e01
+    title: Symmetric KV-cache quantization (Q8/Q8 then gated Q4/Q4)
+    expect_pct: [5, 15]
+    difficulty: low
+    maturity: D
+    bound: bandwidth
+    measure: "effective tok/s @ long ctx; confirm fused FA path taken; KL gate"
+    decision: "keep q8 if KL~0; try q4: keep if KL<1%, long-ctx-profile if 1-5%, revert if >5%"
+    status: queued
+    result: null
+  - id: e02
+    title: Fuse RMSNorm+RoPE into one dispatch
+    expect_pct: [2, 5]
+    difficulty: medium
+    maturity: D
+    bound: dispatch
+    measure: "dispatch count in Metal trace; effective tok/s"
+    status: queued
+    result: null
+  - id: e03
+    title: Eliminate per-layer mx.eval()/synchronize barriers
+    expect_pct: [5, 20]
+    difficulty: medium
+    maturity: R
+    bound: dispatch
+    measure: "CPU<->GPU sync count in trace; effective tok/s"
+    status: queued
+    result: null
+  - id: e04
+    title: quad_sum QMV for D=128 heads (confirm active; tune)
+    expect_pct: [0, 5]   # MLX likely already does this; win is tuning
+    difficulty: medium
+    maturity: D
+    bound: bandwidth
+    measure: "qmv microbench; effective tok/s"
+    status: queued
+    result: null
+  - id: e05
+    title: FP16 storage + FP32-accumulate reductions
+    expect_pct: [3, 8]
+    difficulty: low
+    maturity: D
+    bound: ALU
+    measure: "effective tok/s + KL gate"
+    status: queued
+    result: null
+  - id: e06
+    title: Threadgroup size tuned to 10-core GPU occupancy
+    expect_pct: [2, 10]
+    difficulty: low
+    maturity: D
+    bound: occupancy
+    measure: "Occupancy counter; effective tok/s sweep over tg sizes"
+    status: queued
+    result: null
+  - id: e07
+    title: Reorder / separated-scale weight layout for coalescing
+    expect_pct: [5, 15]
+    difficulty: medium
+    maturity: R
+    bound: bandwidth
+    measure: "Memory Bandwidth counter; effective tok/s"
+    status: queued
+    result: null
+  - id: e08
+    title: Page-align (16KB) + 128B-line weight/KV buffers
+    expect_pct: [1, 3]
+    difficulty: low
+    maturity: D
+    bound: bandwidth
+    measure: "TLB/bandwidth counters; effective tok/s"
+    status: queued
+    result: null
+  - id: e09
+    title: Minimize in-loop dequant instructions (the big Q4 lever)
+    expect_pct: [5, 15]
+    difficulty: high
+    maturity: R
+    bound: dequant
+    measure: "ALU limiter; effective tok/s (only if dequant-bound)"
+    status: queued
+    result: null
+  - id: e10
+    title: simdgroup_async_copy to overlap load/compute
+    expect_pct: [3, 10]
+    difficulty: high
+    maturity: R
+    bound: latency
+    measure: "shader timeline; effective tok/s (fragile across OS/compiler)"
+    status: queued
+    result: null
+  - id: e11
+    title: fast-math / metal::precise selective precision
+    expect_pct: [1, 4]
+    difficulty: low
+    maturity: D
+    bound: ALU
+    measure: "ALU limiter; KL gate; effective tok/s"
+    status: queued
+    result: null
+  - id: e12
+    title: Vectorized half8/uint4 loads
+    expect_pct: [2, 6]
+    difficulty: low
+    maturity: D
+    bound: bandwidth
+    measure: "instruction count; effective tok/s"
+    status: queued
+    result: null
+  - id: e13
+    title: Avoid the M=3 qmv cost cliff (MLX #3553)
+    expect_pct: [0, 28]   # only in the M=3 regime (spec-decode verify / small batch)
+    difficulty: medium
+    maturity: open-bug
+    bound: scheduling
+    measure: "qmv microbench at M=3; effective tok/s with speculation"
+    status: queued
+    result: null
+  - id: e14
+    title: Keep weights resident / avoid re-reads; fuse to avoid re-reading activations
+    expect_pct: [2, 5]
+    difficulty: low
+    maturity: D
+    bound: bandwidth
+    measure: "Memory Bandwidth counter; effective tok/s"
+    status: queued
+    result: null
+  - id: e15a
+    title: Prompt-lookup / n-gram speculative decoding (code/RAG/summarization)
+    expect_pct: [100, 300]   # 2-4x on input-grounded workloads; ~0 on open-ended
+    difficulty: high
+    maturity: mixed
+    bound: passes
+    measure: "acceptance rate; EFFECTIVE tok/s per workload"
+    status: queued
+    result: null
+  - id: e15b
+    title: DFlash block-diffusion drafting on 3B/4B targets (memory-permitting)
+    expect_pct: [80, 200]
+    difficulty: high
+    maturity: S
+    bound: passes
+    measure: "acceptance/16; EFFECTIVE tok/s; verify 16GB fit"
+    status: queued
+    result: null
+
+deprioritized:
+  - "ANE for decode (loses to GPU/CPU; per-dispatch overhead)"
+  - "AMX/SME for decode (compute accel; can't beat GPU bandwidth on GEMV)"
+  - "sub-3-bit weights on dense 4-8B (quality collapse)"

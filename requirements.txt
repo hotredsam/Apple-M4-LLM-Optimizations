@@ -1,0 +1,7 @@
+# Base M4 inference lab — minimal deps. Pinned loosely; setup.sh installs latest compatible.
+# Re-verify exact versions during setup (tooling moves weekly; see docs/08_RUNTIME_NOTES.md).
+mlx>=0.30
+mlx-lm>=0.20
+numpy>=1.26
+pyyaml>=6.0
+huggingface_hub>=0.24

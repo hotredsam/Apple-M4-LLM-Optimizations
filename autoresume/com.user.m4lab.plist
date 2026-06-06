@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd job that keeps the autoresume runner alive across logout/reboot/crash.
+  EDIT the two paths below to match your machine, then install:
+
+    cp autoresume/com.user.m4lab.plist ~/Library/LaunchAgents/
+    # edit the absolute paths inside the copy first!
+    launchctl load   ~/Library/LaunchAgents/com.user.m4lab.plist
+    launchctl start  com.user.m4lab
+  Stop / uninstall:
+    launchctl stop   com.user.m4lab
+    launchctl unload ~/Library/LaunchAgents/com.user.m4lab.plist
+
+  Notes:
+   - RunAtLoad + KeepAlive => restarts the runner if it ever exits while work remains.
+     The runner itself stops cleanly once results/DONE exists (KeepAlive will relaunch it,
+     but it will immediately see DONE and exit; remove/unload the job when finished).
+   - Ensure `claude` is on PATH for the launchd environment (set EnvironmentVariables.PATH).
+   - Replace /ABSOLUTE/PATH/TO with the real repo path and /Users/YOU with your home.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.user.m4lab</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/ABSOLUTE/PATH/TO/m4-inference-lab/autoresume/run_agent.sh</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/ABSOLUTE/PATH/TO/m4-inference-lab</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- add CLAUDE_BIN here if `claude` is not on the PATH above -->
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/ABSOLUTE/PATH/TO/m4-inference-lab/autoresume/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/ABSOLUTE/PATH/TO/m4-inference-lab/autoresume/logs/launchd.err.log</string>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

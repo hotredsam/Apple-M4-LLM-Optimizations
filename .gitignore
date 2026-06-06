@@ -1,0 +1,29 @@
+# venv / python
+.venv/
+__pycache__/
+*.pyc
+
+# runtime outputs (keep the dirs via .gitkeep, ignore the contents)
+results/*.json
+results/*.sqlite
+results/*.txt
+results/best_stack.json
+results/DONE
+results/tmp/
+results/baselines/*
+results/traces/*
+!results/baselines/.gitkeep
+!results/traces/.gitkeep
+
+# autoresume logs/state
+autoresume/logs/
+autoresume/state.json
+
+# models (downloaded to HF cache by default; ignore if any land in-repo)
+models/
+*.safetensors
+*.gguf
+*.npz
+
+# os
+.DS_Store
