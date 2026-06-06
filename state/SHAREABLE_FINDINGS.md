@@ -131,18 +131,36 @@ table above has the final TUNED md24 headline numbers.)
   stability on this swap-saturated box (3B@2048 spread 8.6% -> 16.7%): evicting other apps
   causes churn. mlx-lm already sets the right wired limit during generation anyway.
 
-## Future work (the highest-value remaining opportunity, NOT attempted here — and why)
-The bound analysis says the base M4 at 4-bit is **dequant/compute-bound**, so the biggest
-*universal* decode win would be **e09: minimizing dequantization instructions in the quantized
-matvec (qmv) Metal kernel** (and a fused dequant+SDPA over quantized KV, mlx #3404, which would
-also flip e01/KV-quant from a loss to a win). These require a **from-source MLX build** (the pip
-wheel ships compiled Metal kernels — no flag reaches them). Not attempted in this run because:
-(1) building MLX (C++ + Metal) on this loaded, swap-saturated 16 GB machine risks thrashing the
-very resource being measured; (2) each kernel iteration is a full rebuild; (3) the measurement
-noise floor here is ~5%, so a 5–10% kernel gain may not be resolvable without first quieting the
-machine. Recommended setup for whoever picks this up: quiesce background apps (frees ~5 GB; see
-Methodology), build MLX from source, instrument `quantized_matmul`/qmv, and use the paired
-`harness/ab_bench.py` to gate. This is the path to a universal (not workload-specific) speedup.
+## Future work (concrete, prioritized — informed by a source/kernel recon, NOT yet attempted)
+The base M4 at 4-bit is dequant/compute-bound, so kernel-level work is the path to a *universal*
+(workload-independent) speedup. Kernel work needs a from-source MLX build (the pip wheel ships
+compiled Metal kernels). Prioritized after reading the actual MLX kernel source + current issues:
+
+1. **Evaluate the EXISTING fused quantized-KV SDPA kernels (highest ROI; this fixes e01).**
+   The reason KV quant lost here is the non-fused two-call path (dequant-copy: prefill tax +
+   memory spike). A fused quantized-KV `scaled_dot_product_attention` removes exactly that.
+   It is NOT in mainline MLX (issue #3404, still open as of 2026) but working community
+   implementations exist — try these before writing anything:
+   - `mlx-qsdpa` (github Thump604/mlx-qsdpa): fused 4/8-bit KV attention, single Metal dispatch,
+     no intermediate FP16 buffer; reported 1.7x vs mlx-lm's two-call path at long context.
+   - `turboquant-mlx` (github arozanov/turboquant-mlx): fused Metal kernels, 4.6x KV
+     compression at ~98% FP16 speed; K8/V4 mixed precision.
+   - TheTom's MLX fork: adds `mx.fast.scaled_dot_product_attention_qv` (C++ Metal).
+   Expected to flip e01 from -14% to a win AND remove the memory spike (would also unblock
+   8B@8192 on 16 GB). Gate with harness/ab_bench.py + harness/kv_quality.py.
+2. **e09 (minimize qmv dequant instructions) — DEPRIORITIZED after recon.** MLX's 4-bit
+   `qmv_fast`/`qdot` kernel is ALREADY dequant-optimized: in-place nibble masks (no per-value
+   shifts; the input `x_thread` is pre-scaled by powers of 16 so masked nibbles multiply
+   correctly), scale/bias loaded once per group, simd_sum reduction, 16 values/thread, vectorized
+   x loads. There is little obvious dequant-instruction headroom; a LUT is unlikely to beat ALU
+   on GPU. Expected payoff is below the catalog's 5-15% hypothesis. Don't start here.
+3. **M=3 qmv cost cliff (mlx #3553)** — only relevant if pursuing draft-model speculation
+   (verify passes at small batch). Not relevant to PLD as implemented (PLD verifies a variable
+   batch in one call). Check if still open before investing.
+Setup for any of the above: quiesce background apps (frees ~5 GB — see Methodology) so the
+~5% noise floor tightens, build MLX from source (or install the community fork), gate with the
+paired harness. Source for the kernel/issue facts: github ml-explore/mlx issue #3404, the MLX
+`quantized.h` qmv_fast/qdot kernel, and the mlx-qsdpa / turboquant-mlx projects (read 2026-06).
 
 ## Methodology (why these numbers are trustworthy on a noisy machine)
 - This base M4 ran a full desktop during measurement (Ollama ~3.6 GB resident, other agents,

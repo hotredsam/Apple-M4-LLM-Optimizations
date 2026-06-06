@@ -12,10 +12,13 @@
 - [done] e15a PLD = KEEPER. Implemented, adaptive, tuned (max_draft=24), all 4 models
   characterized, clean-venv re-validated, productionized (runner/pld_decode.py), written up.
 
-## REMAINING — research-grade (the only path to a UNIVERSAL speedup); see RESUME_STATE
-- [ ] e09 from-source MLX build: minimize in-loop dequant instructions in the qmv Metal kernel;
-      + fused quantized-KV SDPA (mlx #3404, would also flip e01 to a win). HIGH RISK on this
-      loaded 16GB machine — do ONLY with user present + machine quiesced. Documented as future work.
+## REMAINING — kernel-level (path to a UNIVERSAL speedup); needs source/fork build, see RESUME_STATE
+- [ ] EVALUATE existing fused quantized-KV SDPA kernels (mlx-qsdpa / turboquant-mlx / TheTom's
+      fork) — would flip e01/KV-quant from -14% to a WIN and remove the memory spike (unblocking
+      8B@8192). Highest-ROI kernel item. Gate with ab_bench.py + kv_quality.py. Needs a from-source
+      MLX / fork install — do ONLY with Sam present + machine quiesced (heavy build).
+- [ ] e09 (qmv dequant-min): DEPRIORITIZED — recon shows MLX's qmv kernel is already
+      dequant-optimal (low headroom). Don't start here.
 
 ## OPTIONAL low-risk refinements (incremental; not blocking)
 - [ ] ngram_max tuning sweep (2/3/4) on the keeper cases; more rounds for tighter CIs.

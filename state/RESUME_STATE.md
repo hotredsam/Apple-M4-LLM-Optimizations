@@ -34,14 +34,16 @@ flag-level byte-cutting wins don't exist here and PLD (cuts forward passes) does
 ## In flight
 - (none) — all background experiments complete.
 
-## THE ONLY REMAINING OPPORTUNITY (intentionally not attempted autonomously)
-From-source MLX build for **e09 (in-loop dequant minimization)** + fused quantized-KV SDPA
-(mlx #3404) = the path to a UNIVERSAL (workload-independent) decode speedup on this
-dequant-bound machine. NOT attempted because the C++/Metal build would peg this loaded,
-swap-saturated 16GB machine for ~1h and interfere with the user's other services (Ollama hosts
-their Honcho); each kernel iteration is a full rebuild; and the ~5% noise floor needs a quiet
-machine to resolve a kernel-level gain. Recommended: do it only with the user present + machine
-quiesced. Documented in SHAREABLE_FINDINGS "Future work".
+## THE REMAINING OPPORTUNITY (kernel work; sharpened by a 2026-06 source/issue recon)
+Path to a UNIVERSAL (workload-independent) win = fused quantized-KV SDPA, which removes the exact
+tax that made e01/KV-quant lose here. NOT in mainline MLX (issue #3404 open) but EXISTING
+community kernels do it: **mlx-qsdpa** (1.7x vs two-call path), **turboquant-mlx** (4.6x KV
+compression ~98% FP16 speed), TheTom's MLX fork. => actionable next step = EVALUATE those (not
+hand-write a kernel). e09 (qmv dequant-min) is DEPRIORITIZED: recon shows MLX's qmv_fast/qdot is
+already dequant-optimal (in-place nibble masks + input pre-scaling, scale-per-group, simd_sum),
+so low headroom. Needs a from-source MLX build / community fork install — NOT attempted
+autonomously (heavy build would peg this loaded 16GB box + disturb Sam's Ollama/Honcho). Do with
+Sam present + machine quiesced. Full sourced detail in SHAREABLE_FINDINGS "Future work".
 
 ## Lower-value refinements still possible (optional, low-risk)
 - ngram_max tuning (2/3/4); more rounds for tighter CIs; PLD on more realistic long RAG prompts.
