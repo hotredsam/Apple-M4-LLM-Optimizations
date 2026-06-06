@@ -17,12 +17,19 @@ written so a stranger with the same machine can reproduce it. This is what gets 
     realistic RAG-quote **1.34x (bit-exact)** — in/above the mission's 1.3-1.8x target.
   - Qwen3-8B-4bit (adaptive PLD, max_draft=24): EDIT **2.09x**, DOC **2.94x** (it copies input
     most literally). 8B copies less literally than 3B but still clears the goal on these tasks.
-- **There is NO universal flag-level decode speedup on this machine.** The base M4 at 4-bit is
-  dequant/compute-bound (not bandwidth-bound), and long-context effective tok/s is
-  prefill-dominated; the catalog's "easy" bandwidth wins (KV quant) are net-NEGATIVE here, and
-  the real decode lever (in-loop dequant minimization) needs a from-source kernel build. The
-  honest aggregate story is: big lossless wins on copy-heavy workloads via PLD; ~neutral
-  elsewhere; kernel-level wins are future work.
+- **There is NO universal decode-speed win on this machine — at the flag OR kernel level
+  (verified, not just assumed).** The base M4 at 4-bit is dequant/compute-bound (not
+  bandwidth-bound) and long-context effective tok/s is prefill-dominated. Three independent
+  checks confirm the wall: (a) KV quant is net-NEGATIVE on speed here (measured e01: -13.8%),
+  and the fused-KV-SDPA kernels that would "fix" it run at ~0.5-0.78x FP16 on GQA models — a
+  memory tool, not a speed win (verified from mlx-qsdpa + turboquant-mlx benchmarks); (b) MLX's
+  4-bit qmv kernel is already dequant-optimal (read the source — in-place nibble masks + input
+  pre-scaling + scale-per-group + simd_sum), so the catalog's "minimize dequant" lever has little
+  headroom; (c) prefill is compute-bound so chunk-size tuning is a no-op (e16). The honest
+  aggregate story: a big LOSSLESS win on copy-heavy workloads via PLD (pass reduction, the one
+  lever that beats a dequant-bound wall); ~neutral elsewhere; and a well-founded conclusion that
+  byte/dequant-level decode speedups are essentially tapped out on this hardware+model class. The
+  next real frontier is algorithmic (better speculation/drafting) or the M5's matmul units.
 
 ## PLD per-model / per-workload results (adaptive PLD, max_draft=24, paired, temp 0, effective tok/s)
 | model | edit | doc | longdoc(RAG-quote) | code | rag | essay |
@@ -136,18 +143,17 @@ The base M4 at 4-bit is dequant/compute-bound, so kernel-level work is the path 
 (workload-independent) speedup. Kernel work needs a from-source MLX build (the pip wheel ships
 compiled Metal kernels). Prioritized after reading the actual MLX kernel source + current issues:
 
-1. **Evaluate the EXISTING fused quantized-KV SDPA kernels (highest ROI; this fixes e01).**
+1. **Fused quantized-KV SDPA is a MEMORY tool, NOT a speed win on these (GQA) models — verified.**
    The reason KV quant lost here is the non-fused two-call path (dequant-copy: prefill tax +
-   memory spike). A fused quantized-KV `scaled_dot_product_attention` removes exactly that.
-   It is NOT in mainline MLX (issue #3404, still open as of 2026) but working community
-   implementations exist — try these before writing anything:
-   - `mlx-qsdpa` (github Thump604/mlx-qsdpa): fused 4/8-bit KV attention, single Metal dispatch,
-     no intermediate FP16 buffer; reported 1.7x vs mlx-lm's two-call path at long context.
-   - `turboquant-mlx` (github arozanov/turboquant-mlx): fused Metal kernels, 4.6x KV
-     compression at ~98% FP16 speed; K8/V4 mixed precision.
-   - TheTom's MLX fork: adds `mx.fast.scaled_dot_product_attention_qv` (C++ Metal).
-   Expected to flip e01 from -14% to a win AND remove the memory spike (would also unblock
-   8B@8192 on 16 GB). Gate with harness/ab_bench.py + harness/kv_quality.py.
+   memory spike). A fused quantized-KV `scaled_dot_product_attention` removes that copy. It's not
+   in mainline MLX (issue #3404 open as of 2026); community kernels exist (mlx-qsdpa pip-install,
+   no MLX rebuild; turboquant-mlx; TheTom's fork). BUT a recon of their own benchmarks shows on
+   GQA models (Llama-3.1-8B, Qwen3-8B both use GQA) the fused kernel runs at **~0.52-0.78x FP16
+   speed** (mlx-qsdpa) / **~0.72x** (turboquant K8V4) — a DECODE SLOWDOWN; its value is "memory
+   reduction, not speed at shorter contexts" (their words). So it would NOT flip e01 to a speed
+   win on these models; it's a way to FIT longer context (e.g. unblock 8B@8192 on 16GB by killing
+   the FP16 spike) at a decode-speed cost. Worth it ONLY if the goal is capacity, not latency.
+   This corroborates e01 (KV quant is memory-not-speed here) from two independent implementations.
 2. **e09 (minimize qmv dequant instructions) — DEPRIORITIZED after recon.** MLX's 4-bit
    `qmv_fast`/`qdot` kernel is ALREADY dequant-optimized: in-place nibble masks (no per-value
    shifts; the input `x_thread` is pre-scaled by powers of 16 so masked nibbles multiply
