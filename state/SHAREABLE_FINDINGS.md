@@ -28,8 +28,13 @@ written so a stranger with the same machine can reproduce it. This is what gets 
 | model | edit | doc | longdoc(RAG-quote) | code | rag | essay |
 |-------|------|-----|--------------------|------|-----|-------|
 | Llama-3.2-3B-4bit | 2.3-2.9x | — | — | (loss) | — | ~neutral |
+| Qwen3-4B-4bit | **1.51x** | **1.84x** | 1.08x | 0.89x | — | 0.94x |
 | Meta-Llama-3.1-8B-4bit | **1.46x** | **~1.9x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
 | Qwen3-8B-4bit | **2.09x** | **2.94x** | (n/a) | 0.92x | 0.90x | 0.96x |
+All FOUR target models characterized. Win is driven by how verbatim the model reproduces input
+(Qwen3-8B copies most → biggest wins); every model wins on copy-heavy edit/doc, ~neutral on
+open-ended (adaptive). longdoc(RAG-quote) win shrinks on faster/smaller models (4B 1.08x: higher
+relative per-forward overhead, lower acceptance) but holds on 8B (Llama 1.34x bit-exact).
 TUNING: max_draft=24 is the sweet spot (vs the old default 12): Qwen3-8B doc 2.33x->2.94x,
 edit 1.76x->2.09x; Llama-8B edit 1.36x->1.46x. Beyond 24 it regresses (the longer verify
 forward costs more than the extra acceptance buys). Llama doc shown at md12 (1.87x); likely
