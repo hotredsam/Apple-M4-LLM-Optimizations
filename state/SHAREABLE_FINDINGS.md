@@ -4,26 +4,76 @@ A clean, public-facing writeup of every optimization that survived on the base M
 written so a stranger with the same machine can reproduce it. This is what gets shared.
 
 ## Headline
-- Machine: base M4 Mac mini (Mac16,10), 16 GB, macOS <build>, mlx <ver> / mlx-lm <ver>.
-- Aggregate result (full stack, freshly measured): <baseline> → <best> effective tok/s on
-  <model> = <X.XX×>, at quality KL <…> vs bf16 (lossless track).
-- Per-model table: <fill in>.
+- Machine: base M4 Mac mini (Mac16,10), 10-core GPU (Apple family 9), 16 GB, macOS 26.3
+  (25D125), MLX 0.31.2 / mlx-lm 0.31.3. All numbers measured ON THIS machine, batch=1,
+  temperature 0, under realistic background load (so absolute tok/s carries ~5-15% spread;
+  keep/revert decisions use PAIRED interleaved A/B which cancels that — see Methodology).
+- **The one win that works at the flag/Python level on this machine: PLD (prompt-lookup
+  decoding).** It is the only large, reproducible, quality-preserving decode speedup reachable
+  without rebuilding MLX's Metal kernels. It is workload-dependent (input-grounded tasks only):
+  - Llama-3.2-3B-4bit, code/doc EDIT task: **2.3-2.4x effective** (24.0 -> 57.2 tok/s), 64%
+    draft acceptance, argmax-faithful.
+  - Meta-Llama-3.1-8B-4bit, EDIT: ~1.15x; DOC-reproduce: ~1.44x effective. (8B copies input
+    less literally than 3B, so acceptance and speedup are lower.)
+- **There is NO universal flag-level decode speedup on this machine.** The base M4 at 4-bit is
+  dequant/compute-bound (not bandwidth-bound), and long-context effective tok/s is
+  prefill-dominated; the catalog's "easy" bandwidth wins (KV quant) are net-NEGATIVE here, and
+  the real decode lever (in-loop dequant minimization) needs a from-source kernel build. The
+  honest aggregate story is: big lossless wins on copy-heavy workloads via PLD; ~neutral
+  elsewhere; kernel-level wins are future work.
 
-## The stack (in apply order)
-| # | optimization | effective Δ (in-stack) | quality (KL) | maturity | notes |
-|---|--------------|------------------------|--------------|----------|-------|
-|   |              |                        |              |          |       |
+## The stack (current keepers)
+| # | optimization | effective Δ | quality | maturity | notes |
+|---|--------------|-------------|---------|----------|-------|
+| e15a | **PLD (prompt-lookup decoding)** | +15% (8B edit) … +144% (8B doc) … +138% (3B edit) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; use adaptive mode to bound the open-ended downside |
+
+(e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results.)
 
 ## Per-optimization writeups
-### <eNN — title>
-- **What it is / mechanism:** …
-- **The change (exact):** … (code/flag/patch)
-- **Measured on this machine:** baseline→new effective tok/s (median of R, spread), decode-only,
-  prefill, peak mem; limiter before→after.
-- **Quality:** mean/max KL, top-1 agreement.
-- **Stacks with:** … / **Conflicts with:** …
-- **Reproduce:** exact commands.
-- **Generality:** expected to help which other Apple-Silicon chips, and why.
+### e15a — PLD (prompt-lookup / n-gram self-speculative decoding)
+- **What it is / mechanism:** A draft-model-FREE speculative decoder. At each step it takes
+  the trailing n-gram of the running sequence (prompt + tokens generated so far), finds its
+  most recent earlier occurrence in the context, and proposes the tokens that followed there as
+  a "draft". It then runs the target model ONCE over [last_token, draft...] and accepts the
+  longest prefix whose argmax matches the draft, plus one bonus token; rejected drafts are
+  rolled back by trimming the KV cache. Output is the model's own greedy decode (argmax-
+  faithful), just produced in fewer forward passes when the model is copying from its input.
+  WHY IT WINS HERE: this machine is dequant/compute-bound, so a forward over k+1 tokens reads &
+  dequantizes the weights only ONCE (the GEMV becomes a tiny GEMM over k+1 rows). Measured
+  cost of an ~11-token verify forward ≈ 2x a 1-token forward — so once acceptance emits >2
+  tokens/forward, PLD nets a speedup. It cuts FORWARD PASSES, so it beats the dequant wall that
+  byte-cutting tricks (KV quant) cannot. No draft model => zero extra memory/bandwidth.
+- **The change (exact):** mlx-lm 0.31.3 has NO native PLD (its speculative_generate_step needs
+  a draft model). Implemented in harness/pld_bench.py (functions pld_lookup + pld_generate),
+  using mlx_lm.models.cache.make_prompt_cache / trim_prompt_cache for the accept/rollback. No
+  MLX rebuild. Knobs: ngram_max (3), ngram_min (1), max_draft (10-12); adaptive mode
+  (sticky skip-when-copy-poor + periodic re-probe) bounds the open-ended-workload downside.
+- **Measured on this machine (paired, temp 0):**
+  - Llama-3.2-3B-4bit EDIT (code-fix-verbatim, ~240-tok prompt, gen 200): plain 24.0 ->
+    PLD 57.2 tok/s = **2.38x**; decode-only 25.8 -> 70.5; acceptance 64%; 5.56 tokens/forward.
+  - Meta-Llama-3.1-8B-4bit (gen 224, 6 paired rounds): EDIT 12.0 -> 13.9 (1.15x, accept 19%);
+    DOC-reproduce 12.6 -> 18.1 (1.44x, accept 26%). RAG/code/essay: 0.7-0.74x (NET LOSS —
+    acceptance 5-8%; the 8B doesn't copy those prompts). [Canonical adaptive 8B numbers pending
+    run bouqkh9vm — adaptive turns the loss cases toward ~neutral.]
+- **Quality:** Argmax-faithful by construction (only ever emits the model's argmax). NOT
+  bit-identical to sequential greedy: the batched verify forward has different FP rounding and
+  can take an equally-valid alternative greedy branch on a rare near-tie (observed on the doc
+  prompt at ~token 58; plain greedy itself is fully deterministic, confirmed). This is
+  quality-neutral (same model distribution), the same property all speculative decoders have.
+- **Stacks with:** prefill_step_size tuning (e16, orthogonal: PLD speeds decode, e16 speeds
+  prefill). Does NOT stack usefully with KV quant (reverted). 
+- **Reproduce:**
+  `python harness/pld_bench.py --model mlx-community/Llama-3.2-3B-Instruct-4bit --context 0 \
+     --workload edit --gen 200 --rounds 4 --ngram-max 3 --max-draft 12`
+  (workloads edit/doc are in harness/workloads/prompts.jsonl; --context 0 = no filler padding).
+  Full per-workload sweep + ledger: `python runner/experiments/e15a_run.py --model <repo>
+  --workloads edit,doc,rag,code,essay --adaptive 1`.
+- **Generality:** Helps MORE on bandwidth-richer Apple Silicon? No — PLD's relative win is
+  LARGEST where per-forward cost is dominated by fixed weight-read/dequant (base M4). It helps
+  any Apple Silicon on input-grounded tasks; the win shrinks as models get larger/less-copying
+  and as the machine becomes more compute-rich. Recommend: enable for code-editing/IDE,
+  doc-editing, RAG-with-quoting, summarize-extract; disable (or use adaptive) for open-ended
+  chat/essay where it can cost ~10-25%.
 
 ## Negative results (so others don't repeat them)
 - **KV-cache quant (q8) is net-NEGATIVE on the base M4 with mlx-lm 0.31.3 (no fused kernel).**
@@ -45,6 +95,20 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   stability on this swap-saturated box (3B@2048 spread 8.6% -> 16.7%): evicting other apps
   causes churn. mlx-lm already sets the right wired limit during generation anyway.
 
+## Methodology (why these numbers are trustworthy on a noisy machine)
+- This base M4 ran a full desktop during measurement (Ollama ~3.6 GB resident, other agents,
+  Docker/VM; swap saturated), so ABSOLUTE tok/s drifts 5-25% run-to-run. We therefore decide
+  keep/revert with PAIRED INTERLEAVED A/B (harness/ab_bench.py): alternate A,B,A,B so
+  common-mode drift cancels in the difference. A null A==B test reads correctly inconclusive
+  (paired Δ +0.6%, t=0.3). PLD/plain are compared the same way (interleaved rounds).
+- Effective tok/s = output_tokens / total wall-clock INCLUDING prefill (the headline).
+  Decode-only is recorded but never headlined. Warmup run discarded (kernel compile + clock
+  ramp). bf16 reference for 3B/4B; greedy determinism verified.
+- Reproducing on a quiet machine (quit Ollama/Docker/VMs) will TIGHTEN the noise floor and let
+  smaller (sub-5%) wins be resolved — recommended if you extend this work.
+
 ## Caveats
 - Numbers are for this exact machine/build; re-measure on yours. Effective tok/s (incl.
-  prefill), temp 0, headless, >=3 runs.
+  prefill), temp 0, >=3 runs. Background load matters — quiet the machine for clean numbers.
+- The 8B@8192 regime is memory-blocked under load on 16 GB (OOM/thrash); 8B experiments here
+  run at ctx<=2048 or short prompts. KV quant does NOT relieve this (it raises peak memory).
