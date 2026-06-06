@@ -44,10 +44,12 @@ def _prefill(model, c, y, prefill_step):
     return y  # last single token, not yet processed into cache
 
 
-def plain_generate(model, prompt_ids, max_tokens, prefill_step=2048):
-    """Greedy decode. Returns (generated_ids, timing dict)."""
+def plain_generate(model, prompt_ids, max_tokens, prefill_step=2048, stop_ids=None):
+    """Greedy decode. Returns (generated_ids, timing dict). stop_ids: optional EOS id set
+    (None for benchmarking, where a fixed token count keeps plain vs PLD comparable)."""
     import mlx.core as mx
     from mlx_lm.models import cache as cache_mod
+    stop = set(stop_ids) if stop_ids else None
     c = cache_mod.make_prompt_cache(model)
     y = mx.array(prompt_ids)
     t0 = time.perf_counter()
@@ -58,7 +60,7 @@ def plain_generate(model, prompt_ids, max_tokens, prefill_step=2048):
     t_first = time.perf_counter()
     gen = [tok]
     cur = mx.array([tok])
-    while len(gen) < max_tokens:
+    while len(gen) < max_tokens and not (stop and tok in stop):
         logits = model(cur[None], cache=c)
         tok = int(mx.argmax(logits[0, -1, :]).item())
         gen.append(tok)
@@ -82,7 +84,8 @@ def pld_lookup(seq, ngram_min, ngram_max, max_draft):
 
 
 def pld_generate(model, prompt_ids, max_tokens, ngram_min, ngram_max, max_draft,
-                 prefill_step=2048, adaptive=False, skip_threshold=1.0, probe_interval=16):
+                 prefill_step=2048, adaptive=False, skip_threshold=1.0, probe_interval=16,
+                 stop_ids=None):
     """Prompt-lookup decoding (greedy, argmax-faithful). Returns (generated_ids, stats).
 
     adaptive=True bounds the downside on low-copy workloads: it tracks an EMA of accepted
@@ -95,6 +98,7 @@ def pld_generate(model, prompt_ids, max_tokens, ngram_min, ngram_max, max_draft,
     """
     import mlx.core as mx
     from mlx_lm.models import cache as cache_mod
+    stop = set(stop_ids) if stop_ids else None
     c = cache_mod.make_prompt_cache(model)
     if not cache_mod.can_trim_prompt_cache(c):
         raise RuntimeError("this model's cache cannot be trimmed; PLD unsupported")
@@ -149,6 +153,11 @@ def pld_generate(model, prompt_ids, max_tokens, ngram_min, ngram_max, max_draft,
         emitted = toks[: n_acc + 1]                 # n_acc accepted + 1 bonus (toks[n_acc])
         gen.extend(emitted)
         accepted += n_acc
+        if stop:  # stop at the first EOS within the emitted tokens (keep the EOS)
+            hit = next((j for j, tk in enumerate(emitted) if tk in stop), None)
+            if hit is not None:
+                gen = gen[: len(gen) - (len(emitted) - 1 - hit)]
+                break
         if draft:  # only update copy-richness estimate on steps where we actually drafted
             ema_acc = 0.6 * ema_acc + 0.4 * n_acc
             if adaptive:
