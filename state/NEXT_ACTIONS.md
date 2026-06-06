@@ -1,38 +1,49 @@
 # NEXT_ACTIONS  (prioritized queue — keep ordered, append as you learn)
 
-> Seeded from docs/03_OPTIMIZATION_CATALOG.md. Re-order based on the bound analysis
-> (docs/04). Mark items [done]/[reverted]/[in-progress]. Cheap+certain before risky.
+> Re-ordered 2026-06-06 after mlx-lm 0.31.3 API recon (docs/09) + noise calibration
+> (DECISIONS_LOG M00). Principle: REACHABLE-at-flag-level + clears-the-noise-floor first;
+> kernel-build items deferred. "cheap+certain before risky."
 
-## Phase 0 — harness & baseline (do first)
-1. [ ] sysinfo verify machine (harness/sysinfo.py)
-2. [ ] setup env + download the 4 models (make setup; make models)
-3. [ ] baseline all 4 models @ default 4-bit: effective + decode-only + prefill + TTFT +
-       peak mem, at 256/2048/8192 ctx, >=3 runs w/ cooldowns. Store bf16 reference dists.
-4. [ ] bound analysis per model via Metal trace (bandwidth vs dequant vs dispatch vs occupancy)
+## REALITY GATES discovered this session (read before planning)
+- Noise floor ≈ 5% with 8 paired runs (sem ~2%/8 pairs); effective-tok/s noise dominated by
+  prefill/TTFT + co-resident contention (Ollama 3.6GB, Hermes, Docker/VM; swap maxed). Use
+  paired ab_bench.py; for sub-5% effects use MORE pairs (12-20) or quiet background apps.
+- Pip MLX wheel = NO kernel edits. Kernel items (e02 kernel,e05,e06,e07,e09,e10,e11,e12,e13,
+  fused dequant+SDPA) need a from-source MLX build — DEFERRED (high risk on loaded 16GB box).
+- CLOSED (framework already optimal — do NOT redo): e14 (model wired to 11.8GB during every
+  gen) and e03 (decode loop already uses mx.async_eval, no per-layer barriers). See docs/09.
 
-## Phase 1 — bank cheap + certain wins (limiter-permitting)
-5. [ ] e01 symmetric KV quant @ 8-bit (then gated 4-bit)
-6. [ ] e06 threadgroup-size occupancy sweep
-7. [ ] e08 page-align + 128B-line buffers
-8. [ ] e12 vectorized half8/uint4 loads
-9. [ ] e05 FP16 storage + FP32 accumulate
-10. [ ] e11 fast-math / metal::precise selective
-11. [ ] e14 keep weights resident / avoid re-reads
-12. [ ] e02 fuse RMSNorm+RoPE
-13. [ ] e15a PLD / n-gram speculative decoding for code/RAG/summarization workloads
+## Phase 0 — harness & baseline
+1. [done] sysinfo verify machine (base M4 Mac16,10 confirmed)
+2. [done] setup env + download 4 models (+3B/4B bf16 refs)
+3. [in-progress] baseline all 4 models @ 4-bit, ctx 256/2048/8192 (results/baselines/, runner/
+   run_baselines.sh running in background; CSV at results/baselines/SUMMARY.csv)
+4. [ ] bound analysis: effective-bw vs ~100GB/s (already ~45% => dequant/compute-bound signal);
+       confirm with ONE Metal System Trace (xctrace 16.0 present) reading ALU/FP16 vs
+       Memory-Bandwidth vs Shader-Launch limiters on a decode run.
 
-## Phase 2 — mid/high-risk, limiter-directed
-14. [ ] e03 eliminate per-layer mx.eval/synchronize barriers
-15. [ ] e07 reorder / separated-scale weight layout for coalescing
-16. [ ] e09 minimize in-loop dequant instructions (if dequant-bound)
-17. [ ] e13 avoid the M=3 qmv cliff (if touching speculation/small batch)
-18. [ ] e04 confirm/tune quad_sum QMV for your shapes
+## Phase 1 — bank reachable, floor-clearing wins (flag/Python level)
+5. [ ] e01 symmetric KV quant q8 (then gated q4) — paired ab_bench at ctx 8192 (rag/essay),
+       gate with kv_quality.py. Biggest at long ctx. PRIMARY first experiment.
+6. [ ] e16 prefill_step_size sweep (256/512/1024/2048/4096) at ctx 8192 — long-ctx TTFT/eff lever.
+7. [ ] e17 mx.compile the per-step model forward (shapeless) — fusion (targets e02). Fragile;
+       verify numerics KL~0; expect small/negative.
+8. [ ] e15-draft speculative decode: Llama-3.2-3B-4bit drafts Meta-Llama-3.1-8B-4bit (shared
+       tokenizer); sweep num_draft_tokens; headline EFFECTIVE per workload (chat/code/rag).
+       Catalog predicts ~1.0x here — verify, keep only if >floor.
 
-## Phase 3 — research-grade (only after Phase 1 banked)
-19. [ ] e10 simdgroup_async_copy load/compute overlap
-20. [ ] fused dequant+SDPA over quantized KV (mlx #3404 style)
-21. [ ] e15b DFlash block-diffusion drafting on the 3B/4B targets (memory-permitting)
-22. [ ] full clean-build re-validation of the stack + findings writeup
+## Phase 2 — high-value custom (Python, higher effort)
+9. [ ] e15a PLD / n-gram self-speculation (NO native support — implement custom verify loop on
+       the loaded model). Highest ROI on code/RAG/summarization (input-grounded). Lossless.
+10. [ ] kv_group_size {32,64,128} x quantized_kv_start tuning once e01 q-level chosen.
 
-## Newly discovered ideas (add your own here)
-- 
+## Phase 3 — research-grade (only if Phase 1-2 banked AND time remains)
+11. [ ] from-source MLX build to unlock kernel items (e09 dequant-min is the big one IF trace
+        confirms dequant-bound; e06 threadgroup; e12 vectorized loads). Document build + risk.
+12. [ ] e15b DFlash block-diffusion drafting on 3B/4B (memory-permitting).
+13. [ ] full clean-build re-validation of the kept stack + finalize SHAREABLE_FINDINGS.
+
+## Newly discovered ideas
+- prefill_step_size as its own lever (e16). mx.compile forward (e17). Both flag-level.
+- Consider downloading a tiny same-tokenizer draft (Llama-3.2-1B) for better SD economics if
+  3B-drafts-8B underperforms (network permitting).
