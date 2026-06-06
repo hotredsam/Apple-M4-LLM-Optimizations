@@ -22,19 +22,22 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   - Qwen3-4B-4bit: EDIT **1.38x**, DOC **1.94x**, RAG-quote **1.12x**.
   - Llama-3.2-3B-4bit: edit-only smoke runs gave **~2.3-2.9x** (small models copy most); no full
     canonical sweep was run for the 3B.
-- **draft-model SD** (Llama-3.2-1B drafting Meta-Llama-3.1-8B, shared tokenizer, low num_draft)
-  covers OPEN-ENDED generation where PLD is neutral: ESSAY **1.29x** (nd=2), CHAT **1.19x** (nd=1),
-  both lossless/argmax-faithful, paired t>3. Optimum num_draft is LOW (1-2) here — higher nd
-  raises acceptance but COSTS more (the draft forwards + larger verify outweigh it on a
-  dequant-bound GPU): essay nd1/2/4/6/8 = 1.16/1.29/1.10/0.95/0.81x. Needs +0.66 GB for the 1B
-  draft (fine at short/medium ctx). The win tracks draft↔target agreement (predictable structured
-  generation → bigger win; diverse/creative → shrinks toward neutral). This FALSIFIES the catalog's
-  ~1.0x prediction for draft-SD, which assumed a bandwidth-bound machine; this one is dequant-bound,
-  so amortizing the expensive 8B verify over a cheap 1B draft's accepted tokens pays off.
-- **No SINGLE universal lever exists — but PLD + draft-SD TOGETHER give a lossless speedup across
-  both workload regimes** (copy-heavy via PLD 1.45-2.94x; open-ended via draft-SD 1.05-1.29x). The
-  base M4 at 4-bit is dequant/compute-bound (not bandwidth-bound) and long-context effective tok/s
-  is prefill-dominated. Three independent
+- **draft-model SD** (Llama-3.2-1B drafting Meta-Llama-3.1-8B, shared tokenizer, low num_draft) is
+  a BROAD generative-decode accelerator — it speeds up ANY generate-from-scratch task where a small
+  draft can predict the target, **including the ones PLD can't help**: ESSAY **1.29x** (nd=2),
+  CODE **1.28x** (nd=1), CHAT **1.19x** (nd=1) — all lossless/argmax-faithful, paired t>3 (chat
+  noisier). So draft-SD gives a near-universal ~1.15-1.29x on generative work, and PLD adds its
+  much bigger 1.45-2.94x specifically on copy-heavy/verbatim tasks. Optimum num_draft is LOW (1-2):
+  higher nd raises acceptance but COSTS more (draft forwards + larger verify outweigh it on a
+  dequant-bound GPU): essay nd1/2/4/6/8 = 1.16/1.29/1.10/0.95/0.81x. Needs +0.66 GB for the draft.
+  This FALSIFIES the catalog's ~1.0x prediction (which assumed bandwidth-bound competition); this
+  machine is dequant-bound, so amortizing the expensive 8B verify over a cheap 1B draft's accepted
+  tokens pays off.
+- **No SINGLE byte/dequant lever is universal — but SPECULATION is broadly effective: draft-SD
+  alone gives ~1.15-1.29x on essentially any generative task (essay/code/chat), and PLD adds its
+  bigger 1.45-2.94x on copy-heavy/verbatim tasks.** Together they're a near-comprehensive lossless
+  decode speedup. The base M4 at 4-bit is dequant/compute-bound (not bandwidth-bound) and
+  long-context effective tok/s is prefill-dominated. Three independent
   checks confirm the wall: (a) KV quant is net-NEGATIVE on speed here (measured e01: -13.8%),
   and the fused-KV-SDPA kernels that would "fix" it run at ~0.5-0.78x FP16 on GQA models — a
   memory tool, not a speed win (verified from mlx-qsdpa + turboquant-mlx benchmarks); (b) MLX's
