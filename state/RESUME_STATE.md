@@ -34,21 +34,32 @@
 - Aggregate effective tok/s vs baseline: n/a (baseline not yet established)
 
 ## In flight (mid-experiment, must resolve first)
-- Establishing baselines (essay workload, ctx 256/2048/8192, >=3 runs) for the 4 target
-  models. Use LOCAL snapshot paths so bench.py infers model_gb and computes effective
-  bandwidth. Do NOT benchmark while downloads are still running (network/CPU contention
-  perturbs numbers) — wait for download.log to finish.
+- BASELINE MATRIX running in background: `bash runner/run_baselines.sh` (PID was 33236),
+  log results/tmp/baselines.log, watcher task b28qj2xwo notifies on completion. Writes
+  results/baselines/<model>_ctx<C>.json + results/baselines/SUMMARY.csv (one row per config as
+  it finishes — RESUMABLE: if interrupted, check the CSV and re-run only the missing configs
+  via MODELS/CONTEXTS env vars in the script).
+  Done so far: Llama-3.2-3B @256 (eff 25.4/dec 27.9), @2048 (eff 18.2/dec 25.4); @8192 + the
+  other 3 models pending.
 
-## Immediate next step
-1. Confirm download finished (tail results/tmp/download.log; all 4 targets + 2 refs present).
-2. `python runner/ledger.py init`.
-3. Run clean baselines per model via local snapshot paths (helper: scripts/resolve_paths or
-   pass --model <snapshot>). Record effective + decode-only + TTFT + peak mem + eff bandwidth.
-   Verify spread < 2%; if not, increase cooldown / ensure headless.
-4. Bound analysis: compute effective bandwidth (model_gb x decode_tps) vs ~100 GB/s ceiling;
-   capture a Metal System Trace on one decode run to read ALU/FP16/Shader-Launch limiters vs
-   Memory-Bandwidth counter (docs/04). Decide bandwidth- vs dequant- vs dispatch-bound PER model.
-5. First real experiment: e01 symmetric KV quant q8 (flag-level, cheapest+certain).
+## Immediate next step (when baselines finish)
+1. Read results/baselines/SUMMARY.csv; sanity-check vs docs/01 ceilings (8B-Q4 should be ~18-22
+   eff; >30 would signal a measurement bug). Write the per-model baseline table here.
+2. Bound analysis (GUI-free): tabulate effective_bw = model_gb×decode_tps vs ~100 GB/s. Early
+   signal: 3B sits at ~43-47 GB/s = ~45% of ceiling => DEQUANT/COMPUTE-bound (matches UVA
+   19-46% buffer-util finding), NOT bandwidth-saturated. Confirm via cross-model GB/s scaling.
+   Optionally archive ONE Metal trace (harness/profile_gpu.sh); can't parse .trace headless, so
+   the conclusion rests on the bandwidth math.
+3. Run e01: `python runner/experiments/e01_run.py --model mlx-community/Qwen3-8B-4bit
+   --context 8192 --workload rag --pairs 10 --bits 8` (then Llama-3.1-8B). Gate + ledger auto.
+
+## STRATEGY NOTE (derived this session — read before choosing experiments)
+- Machine looks DEQUANT/COMPUTE-bound at Q4 (~45% of bandwidth ceiling), not bandwidth-bound.
+  So pure-bandwidth flag levers (KV quant) may give LESS than the catalog's 5-15% here — e01 is
+  a falsifiable test. The biggest reachable BOUND-AGNOSTIC win is SPECULATIVE DECODING (fewer
+  forward passes per accepted token helps regardless of bound), esp. PLD/n-gram on
+  input-grounded workloads (code/RAG/summarization). Prioritize e15. The dequant diagnosis
+  makes e09 (in-loop dequant minimization) the top KERNEL item — needs from-source MLX build.
 
 ## Open questions / risks
 - Bench.py uses mlx_lm.stream_generate; KV-quant knobs (kv_bits/kv_group_size/
