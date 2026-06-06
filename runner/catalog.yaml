@@ -37,8 +37,8 @@ items:
     maturity: R
     bound: dispatch
     measure: "CPU<->GPU sync count in trace; effective tok/s"
-    status: queued
-    result: null
+    status: abandoned
+    result: "CLOSED - already done by mlx-lm: generate_step uses mx.async_eval (no per-token blocking sync), lazy graphs (no per-layer eval). No Python-level win; would need kernel build."
   - id: e04
     title: quad_sum QMV for D=128 heads (confirm active; tune)
     expect_pct: [0, 5]   # MLX likely already does this; win is tuning
@@ -136,8 +136,8 @@ items:
     maturity: D
     bound: bandwidth
     measure: "Memory Bandwidth counter; effective tok/s"
-    status: queued
-    result: null
+    status: abandoned
+    result: "CLOSED - already done by mlx-lm: stream_generate wires model to ~11.8GB (max_recommended_working_set) for the whole generation. Forcing extra wiring HURT stability."
   - id: e15a
     title: Prompt-lookup / n-gram speculative decoding (code/RAG/summarization)
     expect_pct: [100, 300]   # 2-4x on input-grounded workloads; ~0 on open-ended
@@ -145,8 +145,8 @@ items:
     maturity: mixed
     bound: passes
     measure: "acceptance rate; EFFECTIVE tok/s per workload"
-    status: queued
-    result: null
+    status: kept
+    result: "KEEPER (the one reachable flag/Python-level win). Custom-implemented (mlx-lm has no native PLD). Adaptive. Argmax-faithful (quality-neutral; not bit-exact - batched-verify FP). 3B edit 2.38x; Llama-3.1-8B adaptive: edit 1.36x (bit-exact), doc 1.87x (argmax-faithful) - MEETS 1.3-1.8x target on 8B for input-grounded workloads; code/rag/essay ~0.89-0.97x (near-neutral w/ adaptive). Per-workload: enable for code/doc-edit, RAG-quote, summarize-extract. harness/pld_bench.py; runner/experiments/e15a_run.py."
   - id: e15b
     title: DFlash block-diffusion drafting on 3B/4B targets (memory-permitting)
     expect_pct: [80, 200]
