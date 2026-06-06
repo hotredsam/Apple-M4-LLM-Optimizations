@@ -23,6 +23,17 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   honest aggregate story is: big lossless wins on copy-heavy workloads via PLD; ~neutral
   elsewhere; kernel-level wins are future work.
 
+## PLD per-model / per-workload results (adaptive PLD, paired, temp 0, effective tok/s)
+| model | edit | doc | longdoc(RAG-quote) | code | rag | essay |
+|-------|------|-----|--------------------|------|-----|-------|
+| Llama-3.2-3B-4bit | 2.38x | — | — | (loss) | — | ~neutral |
+| Meta-Llama-3.1-8B-4bit | **1.36x** | **1.87x** | (pending) | 0.97x | 0.93x | 0.89x |
+| Qwen3-8B-4bit | **1.76x** | **2.33x** | (pending) | 0.92x | 0.90x | 0.96x |
+Acceptance drives it: edit/doc accept 50-75% on 8B (Qwen3-8B copies most literally); open-ended
+accept 0-11% (PLD ~neutral with adaptive). Both 8B mission targets MEET/EXCEED the 1.3-1.8x
+goal on input-grounded workloads. "loss"/"neutral" = adaptive keeps it near plain; non-adaptive
+loses 25-30% on open-ended.
+
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
@@ -59,6 +70,10 @@ written so a stranger with the same machine can reproduce it. This is what gets 
     Non-adaptive was worse on BOTH ends (edit 1.15x, doc 1.44x, but rag/code/essay 0.70-0.74x):
     adaptive skips the non-copy preamble and only drafts copy regions, so it raises the
     copy-heavy speedup AND shrinks the open-ended loss. Use adaptive.
+  - Qwen3-8B-4bit, ADAPTIVE PLD (same protocol): EDIT 11.6 -> 20.4 (**1.76x**, accept 60%);
+    DOC 11.9 -> 27.6 (**2.33x**, accept 75%); open-ended code 0.92x / rag 0.90x / essay 0.96x.
+    Qwen3-8B copies input more literally than Llama-3.1-8B, so its PLD wins are larger — the
+    win scales with how verbatim the model reproduces its input.
 - **Quality:** Argmax-faithful by construction (only ever emits the model's argmax). NOT
   bit-identical to sequential greedy: the batched verify forward has different FP rounding and
   can take an equally-valid alternative greedy branch on a rare near-tie (observed on the doc

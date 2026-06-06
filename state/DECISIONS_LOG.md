@@ -10,6 +10,19 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~03:50] e15a PLD on Qwen3-8B-4bit (adaptive) — KEPT (confirms 2nd 8B target)
+Adaptive PLD, 6 paired rounds, gen 224. Results: edit 1.76x (accept 60%), doc 2.33x (accept
+75%) — both EXCEED the mission target; rag 0.90x, code 0.92x, essay 0.96x (open-ended,
+near-neutral). Qwen3-8B copies input MORE literally than Llama-3.1-8B (doc accept 75% vs 49%),
+so PLD wins are larger. Confirms PLD generalizes across both mission 8B targets. lossless flag
+varies by input (FP batched-verify path divergence) but all argmax-faithful (quality-neutral).
+KEEP for input-grounded workloads. Repro: e15a_run.py --model mlx-community/Qwen3-8B-4bit
+  --workloads edit,doc,rag,code,essay --adaptive 1.
+
+## [2026-06-06 ~03:50] e15a PLD on Llama-3.1-8B-4bit (adaptive) — KEPT
+edit 1.36x (bit-exact lossless), doc 1.87x (argmax-faithful); open-ended 0.89-0.97x. See
+SHAREABLE_FINDINGS for the full mechanism + per-model table.
+
 ## [2026-06-06 ~03:30] e16 prefill_step_size sweep (Qwen3-4B ctx8192) — REVERTED (no win)
 Hypothesis: prefill dominates long-ctx effective (Finding 2); tuning the prompt chunk size
 might speed prefill. Predicted +5%.
