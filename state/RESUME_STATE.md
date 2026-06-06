@@ -34,13 +34,19 @@
 - Aggregate effective tok/s vs baseline: n/a (baseline not yet established)
 
 ## In flight (mid-experiment, must resolve first)
-- BASELINE MATRIX running in background: `bash runner/run_baselines.sh` (PID was 33236),
-  log results/tmp/baselines.log, watcher task b28qj2xwo notifies on completion. Writes
-  results/baselines/<model>_ctx<C>.json + results/baselines/SUMMARY.csv (one row per config as
-  it finishes — RESUMABLE: if interrupted, check the CSV and re-run only the missing configs
-  via MODELS/CONTEXTS env vars in the script).
-  Done so far: Llama-3.2-3B @256 (eff 25.4/dec 27.9), @2048 (eff 18.2/dec 25.4); @8192 + the
-  other 3 models pending.
+- e01 RUNNING (task bizk0zy1d): Qwen3-4B @ 8192, q8 KV, 6 pairs. Log results/tmp/e01_4b.log.
+  Pivoted here after the 8B@8192 run THRASHED (see memory finding below).
+
+## MEMORY-RUNNABILITY MATRIX (critical constraint discovered this session)
+Background apps hold ~5GB (Ollama 3.6GB + Hermes + Docker/VM) and swap is maxed → only ~7-8GB
+free for benchmarks. Observed: 8B@8192 e01 drove free mem to 4%, thrashed on swap (2.5% CPU,
+no progress in 5min); killing it recovered free to 48%. So:
+- RUNNABLE now: 3B/4B at any ctx (peak <=3.6GB); 8B at ctx<=2048 (peak ~5GB); 8B PLD at short
+  natural prompts (no draft model). 
+- BLOCKED now: 8B@8192 (peak ~7GB + prefill spike => OOM/thrash); 8B+3B draft-model SD
+  (~6GB models+KV). These need the user to quiet Ollama (frees 3.6GB) — documented, not forced.
+- Baselines done (results/baselines/ANALYSIS.md): all 4 models x 256/2048/8192 (Qwen3-8B@8192
+  has only 2 runs then OOM). Dequant-bound (~45-55% of BW ceiling) + prefill-collapse confirmed.
 
 ## Immediate next step (when baselines finish)
 1. Read results/baselines/SUMMARY.csv; sanity-check vs docs/01 ceilings (8B-Q4 should be ~18-22
