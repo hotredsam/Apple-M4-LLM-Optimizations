@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--gen", type=int, default=256)
     ap.add_argument("--workload", default="rag")
     ap.add_argument("--pairs", type=int, default=10)
+    ap.add_argument("--warmup", type=int, default=2)
     ap.add_argument("--cooldown", type=float, default=5.0)
     ap.add_argument("--bits", type=int, default=8)
     ap.add_argument("--group-size", type=int, default=64, dest="group_size")
@@ -58,7 +59,7 @@ def main():
         sys.executable, "harness/ab_bench.py", "--model", mp,
         "--context", str(args.context), "--gen", str(args.gen),
         "--pairs", str(args.pairs), "--cooldown", str(args.cooldown),
-        "--warmup", "2", "--workload", args.workload,
+        "--warmup", str(args.warmup), "--workload", args.workload,
         "--b-kv-bits", str(args.bits), "--b-kv-group-size", str(args.group_size),
         "--label", f"e01_q{args.bits}", "--out", ab_out,
     ]
