@@ -19,8 +19,8 @@ items:
     bound: bandwidth
     measure: "effective tok/s @ long ctx; confirm fused FA path taken; KL gate"
     decision: "keep q8 if KL~0; try q4: keep if KL<1%, long-ctx-profile if 1-5%, revert if >5%"
-    status: queued
-    result: null
+    status: reverted
+    result: "Qwen3-4B ctx8192: effective -13.8% (t=-30), decode +9.0%, TTFT +32.6%, peak mem +0.82GB. Non-fused to_quantized => prefill+memory tax dominates. Bandwidth lever on dequant-bound machine. Needs fused KV-SDPA (mlx #3404). REVERTED."
   - id: e02
     title: Fuse RMSNorm+RoPE into one dispatch
     expect_pct: [2, 5]

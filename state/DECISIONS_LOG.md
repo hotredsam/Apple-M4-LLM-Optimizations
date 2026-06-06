@@ -10,6 +10,31 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~02:00] e01 Symmetric KV quant (q8) @ Qwen3-4B ctx8192 — REVERTED (effective -13.8%)
+Hypothesis: q8 KV cuts KV bytes/token => +5-15% at long ctx (catalog). Predicted +10%.
+What changed: stream_generate kv_bits=8, kv_group_size=64, quantized_kv_start=0 (paired vs
+full-precision KV). 6 interleaved pairs, ctx 8192, rag, gen 256. (8B@8192 intended but it
+THRASHED/OOM'd under load — ran on the memory-safe 4B instead.)
+Result (paired, t-stats are decisive on this loaded machine):
+  - EFFECTIVE: 5.86 -> 5.05 tok/s = -13.8% (t=-30.3, win 0/6) — rock-solid NEGATIVE.
+  - DECODE-only: 14.59 -> 15.79 = +9.0% (t=9.1) — the genuine KV-bandwidth benefit IS there.
+  - TTFT/prefill: 25.87 -> 34.31s = +32.6% — quantizing the 8192-tok KV during prefill is the
+    penalty; since effective@long-ctx/short-gen is prefill-dominated (Finding 2), it wins.
+  - PEAK MEM: 3.62 -> 4.44 GB = +0.82 GB HIGHER (not lower!). The non-fused to_quantized holds
+    full + quantized KV transiently — the docs/04 "dequant-copy memory spike" pitfall. So q8 KV
+    does NOT help fit context / avoid OOM here; it makes the peak WORSE.
+  - Quality gate (kv_quality greedy) "failed" (match_prefix 0.66) but that's greedy-divergence
+    amplification, not proven quality loss; moot — decision reverts on effective regardless.
+Limiter before->after: dequant-bound (unchanged); KV quant is a bandwidth lever on a
+non-bandwidth-bound machine => low ceiling, and the non-fused conversion tax makes it net-neg.
+Decision & why: REVERT. Net effective-negative AND memory-negative on mlx-lm 0.31.3. KV quant
+would only be a win with a FUSED quantized-KV SDPA kernel (mlx #3404, absent) AND in a
+decode-dominated regime (long ctx + LONG generation). Recorded as a shareable negative.
+Repro: python runner/experiments/e01_run.py --model mlx-community/Qwen3-4B-4bit --context 8192
+  --workload rag --pairs 6 --warmup 1 --bits 8
+Next: this makes PREFILL the priority for long-ctx effective (e16 prefill_step_size) and
+decode-pass-reduction (PLD e15a) the priority for decode — both bound-agnostic.
+
 ## [2026-06-06 ~01:00] M00 Harness hardening + noise calibration — METHODOLOGY (not an optimization)
 Hypothesis: the stock bench.py would give >2% spread on this loaded shared machine, defeating
 small-win detection; paired interleaved A/B can cancel common-mode drift.
