@@ -33,9 +33,22 @@
 - Config file: results/best_stack.json  (does not exist yet — no keepers)
 - Aggregate effective tok/s vs baseline: n/a (baseline not yet established)
 
-## In flight (mid-experiment, must resolve first)
-- e01 RUNNING (task bizk0zy1d): Qwen3-4B @ 8192, q8 KV, 6 pairs. Log results/tmp/e01_4b.log.
-  Pivoted here after the 8B@8192 run THRASHED (see memory finding below).
+## BREAKTHROUGH THIS SESSION — PLD (e15a) is the keeper
+PLD (prompt-lookup / n-gram self-speculation, custom-implemented in harness/pld_bench.py since
+mlx-lm has no native PLD) is LOSSLESS and a BIG win on input-grounded workloads. Validated on
+3B EDIT workload: **2.38x effective** (24.0->57.2 tok/s), 64% acceptance, 5.56 tokens/forward,
+match_prefix 1.000. Bound-agnostic (cuts forward passes) so it beats the dequant-bound wall.
+Mechanism: a verify forward over (k+1) tokens costs ~2x a 1-token forward, so PLD wins when
+acceptance emits >2 tokens/forward (heavy-copy tasks: code-edit, doc-edit, RAG-quote). ~Neutral
+/slight-loss on open-ended (essay/chat: ~9% acceptance). This is THE deliverable.
+- Reviewed correct by subagent. Losslessness measured via match-prefix (greedy), tolerant of FP
+  tie-break divergence.
+- IN FLIGHT (task b8vk6czr2): rigorous e15a sweep on Llama-3.1-8B across edit,doc,rag,code,essay
+  (6 rounds each, paired), logging per-workload to ledger (id e15a_<wl>). Log
+  results/tmp/e15a_8b_llama.log. THEN run same on Qwen3-8B.
+
+## In flight history
+- e01 DONE -> REVERTED (KV q8 net-negative; see DECISIONS_LOG). 8B@8192 e01 THRASHED (memory).
 
 ## MEMORY-RUNNABILITY MATRIX (critical constraint discovered this session)
 Background apps hold ~5GB (Ollama 3.6GB + Hermes + Docker/VM) and swap is maxed → only ~7-8GB
