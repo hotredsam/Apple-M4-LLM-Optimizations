@@ -53,11 +53,25 @@ forward passes) so it beats the dequant wall. Reviewed correct by subagent.
 - SHAREABLE_FINDINGS.md PLD writeup is DRAFTED (update 8B table with canonical adaptive numbers
   when bouqkh9vm finishes).
 
-## NEXT after bouqkh9vm: 
-1. Update PLD writeup table w/ adaptive 8B numbers. 2. e16 prefill_step_size sweep on
-   Qwen3-4B@8192 (safe; runner/experiments/e16_prefill_sweep.py) — the lossless prefill lever
-   (prefill dominates long-ctx effective; e01 made it worse so this matters). 3. Optional:
-   Qwen3-8B PLD. 4. PLD param tuning (max_draft/ngram) if pursuing. 5. Final state refresh.
+## PLD CONFIRMED ON BOTH 8B TARGETS (adaptive, paired, effective tok/s) — meets mission goal
+- Llama-3.1-8B: edit 1.36x, doc 1.87x; open-ended 0.89-0.97x. Qwen3-8B: edit 1.76x, doc 2.33x;
+  open-ended 0.90-0.96x. 3B edit 2.38x. Win scales with how verbatim the model copies input.
+  Per-model table in SHAREABLE_FINDINGS. e15a = KEEPER for input-grounded workloads.
+- e16 prefill_step_size: REVERTED (default 2048 already optimal). e01 KV quant: REVERTED.
+  e03/e14: CLOSED (mlx-lm already does them). The only reachable win is PLD.
+
+## NEXT (in flight + planned):
+- IN FLIGHT (task be6xqr6vc): longdoc realistic long-ctx RAG-quote PLD demo on Llama-3.1-8B
+  (results/pld_longdoc_llama8b.json) — strongest real-world case.
+1. Clean-venv re-validation of PLD (fresh uv venv + pip + run pld_bench 3B edit; confirm ~2.3x)
+   — satisfies DoD "reproduced from clean build / stranger can reproduce".
+2. PHASE 3 (the real remaining opportunity): assess from-source MLX build for e09 (in-loop
+   dequant minimization) — the highest-value KERNEL item on this dequant-bound machine. HIGH
+   RISK (build thrash on loaded 16GB, deep Metal kernel work). Do feasibility recon FIRST
+   (clone size, build cmd, qmv/dequant kernel location); set abort criteria; document as future
+   work if not viable. Only attempt after PLD deliverable is finalized.
+3. Create results/DONE ONLY when DoD met AND re-validated AND value exhausted (NOT before
+   Monday goal unless truly complete). PLD deliverable is essentially DoD-complete already.
 
 ## In flight history
 - e01 DONE -> REVERTED (KV q8 net-negative; see DECISIONS_LOG). 8B@8192 e01 THRASHED (memory).
