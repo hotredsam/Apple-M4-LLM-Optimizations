@@ -13,8 +13,9 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   without rebuilding MLX's Metal kernels. It is workload-dependent (input-grounded tasks only):
   - Llama-3.2-3B-4bit, code/doc EDIT task: **2.3-2.4x effective** (24.0 -> 57.2 tok/s), 64%
     draft acceptance, argmax-faithful.
-  - Meta-Llama-3.1-8B-4bit, EDIT: ~1.15x; DOC-reproduce: ~1.44x effective. (8B copies input
-    less literally than 3B, so acceptance and speedup are lower.)
+  - Meta-Llama-3.1-8B-4bit (adaptive PLD): EDIT **1.36x** (bit-exact lossless), DOC-reproduce
+    **1.87x** (argmax-faithful) effective — both in/above the mission's 1.3-1.8x target. 8B
+    copies input less literally than 3B, so its acceptance/speedup are lower than 3B's.
 - **There is NO universal flag-level decode speedup on this machine.** The base M4 at 4-bit is
   dequant/compute-bound (not bandwidth-bound), and long-context effective tok/s is
   prefill-dominated; the catalog's "easy" bandwidth wins (KV quant) are net-NEGATIVE here, and
@@ -25,7 +26,7 @@ written so a stranger with the same machine can reproduce it. This is what gets 
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
-| e15a | **PLD (prompt-lookup decoding)** | +15% (8B edit) … +144% (8B doc) … +138% (3B edit) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; use adaptive mode to bound the open-ended downside |
+| e15a | **PLD (prompt-lookup decoding), adaptive** | +36% (8B edit, bit-exact) · +87% (8B doc, argmax-faithful) · +138% (3B edit) | argmax-faithful (lossless in distribution) | custom Python on mlx-lm | input-grounded workloads ONLY; adaptive keeps open-ended at ~0.9-1.0x |
 
 (e01 KV quant: REVERTED. e03/e14: already done by mlx-lm. See Negative results.)
 
@@ -51,10 +52,13 @@ written so a stranger with the same machine can reproduce it. This is what gets 
 - **Measured on this machine (paired, temp 0):**
   - Llama-3.2-3B-4bit EDIT (code-fix-verbatim, ~240-tok prompt, gen 200): plain 24.0 ->
     PLD 57.2 tok/s = **2.38x**; decode-only 25.8 -> 70.5; acceptance 64%; 5.56 tokens/forward.
-  - Meta-Llama-3.1-8B-4bit (gen 224, 6 paired rounds): EDIT 12.0 -> 13.9 (1.15x, accept 19%);
-    DOC-reproduce 12.6 -> 18.1 (1.44x, accept 26%). RAG/code/essay: 0.7-0.74x (NET LOSS —
-    acceptance 5-8%; the 8B doesn't copy those prompts). [Canonical adaptive 8B numbers pending
-    run bouqkh9vm — adaptive turns the loss cases toward ~neutral.]
+  - Meta-Llama-3.1-8B-4bit, ADAPTIVE PLD (gen 224, 6 paired rounds) — canonical:
+    EDIT 12.1 -> 16.5 (**1.36x**, accept 50%, lossless=bit-exact);
+    DOC  12.7 -> 23.7 (**1.87x**, accept 49%, argmax-faithful/FP-divergent);
+    code 0.97x, rag 0.93x, essay 0.89x (open-ended: near-neutral with adaptive).
+    Non-adaptive was worse on BOTH ends (edit 1.15x, doc 1.44x, but rag/code/essay 0.70-0.74x):
+    adaptive skips the non-copy preamble and only drafts copy regions, so it raises the
+    copy-heavy speedup AND shrinks the open-ended loss. Use adaptive.
 - **Quality:** Argmax-faithful by construction (only ever emits the model's argmax). NOT
   bit-identical to sequential greedy: the batched verify forward has different FP rounding and
   can take an equally-valid alternative greedy branch on a rare near-tie (observed on the doc
