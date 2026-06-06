@@ -10,6 +10,23 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~12:30] e15-draft draft-model speculative decoding — KEPT (open-ended complement to PLD)
+Hypothesis: a small draft model could speed up OPEN-ENDED generation (chat/essay) where PLD is
+neutral (nothing to copy). Catalog predicted ~1.0x (bandwidth-bound assumption). Tested on this
+(dequant-bound) machine with mlx-lm native speculative decoding: Llama-3.2-1B-4bit (0.66GB)
+drafting Meta-Llama-3.1-8B-4bit (shared tokenizer), paired vs plain, harness/sd_bench.py.
+Result (effective tok/s): ESSAY 1.29x (nd=2, +30.5%, t=22, accept_frac 60%); CHAT 1.19x (nd=1,
++14.9%, t=3.7). num_draft sweep showed the optimum is LOW: essay nd1/2/4/6/8 =
+1.16/1.29/1.10/0.95/0.81x; chat nd1/2/4 = 1.19/1.05/0.78x — higher nd raises accept FRACTION but
+costs more (draft forwards + larger verify) than it buys on a dequant-bound GPU. Lossless
+(argmax-faithful, same accept rule as PLD). Peak 5.0GB (8B+1B fits at short/med ctx; +0.66GB
+worsens the long-ctx ceiling). DECISION: KEEP as the open-ended complement to PLD. This
+FALSIFIES the catalog's ~1.0x draft-SD prediction for THIS machine (it assumed bandwidth-bound;
+dequant-bound flips it — amortizing the expensive 8B verify over a cheap 1B draft's accepts pays).
+=> PLD (copy-heavy 1.45-2.94x) + draft-SD (open-ended 1.05-1.29x) cover BOTH regimes losslessly.
+Limits: modest + workload-sensitive (tracks draft<->target agreement). Repro:
+sd_bench.py --target <8B> --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2.
+
 ## [2026-06-06 ~10:00] AUDIT + CANONICAL RECONCILIATION — METHODOLOGY (deliverable cleanup)
 A multi-agent adversarial audit of the deliverable (consistency / PLD-claim verify / missed-
 opportunity / code-review) found the PLD CORE correct and the conclusion sound, but flagged real

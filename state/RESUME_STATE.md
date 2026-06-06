@@ -10,7 +10,16 @@
   `source .venv/bin/activate`. mlx 0.31.2 / mlx-lm 0.31.3. uv available.
 - Git repo initialized (all changes reversible; ~30 commits).
 
-## RESULT: one keeper (PLD), mission target met for input-grounded workloads
+## RESULT: TWO keepers covering both workload regimes (PLD copy-heavy + draft-SD open-ended)
+**e15-draft draft-model SD** (Llama-3.2-1B drafting Llama-3.1-8B, mlx-lm native draft_model,
+num_draft 1-2): ESSAY 1.29x (nd2,t=22), CHAT 1.19x (nd1,t=3.7) — lossless, on OPEN-ENDED
+generation where PLD is neutral. Optimum num_draft is LOW (1-2; higher costs more than it buys
+on this dequant-bound machine). +0.66GB for the draft. Falsifies catalog's ~1.0x (was a
+bandwidth-bound assumption). Harness: harness/sd_bench.py (default nd=2). Ledger: e15draft_*.
+=> PLD (copy-heavy) + draft-SD (open-ended) now give a lossless speedup across BOTH regimes.
+
+## (PLD keeper detail below)
+## RESULT: PLD keeper, mission target met for input-grounded workloads
 **e15a PLD (Prompt-Lookup Decoding)** — custom-built (mlx-lm has no native PLD). CANONICAL config
 = adaptive=1, max_draft=24, ngram_max=3 (the tool defaults). Argmax-faithful (distribution-
 lossless; not bit-exact vs sequential greedy due to batched-verify FP). Effective-tok/s, 6 paired
