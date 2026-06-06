@@ -13,7 +13,7 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   without rebuilding MLX's Metal kernels. It is workload-dependent (input-grounded tasks only):
   - Llama-3.2-3B-4bit, code/doc EDIT task: **2.3-2.4x effective** (24.0 -> 57.2 tok/s), 64%
     draft acceptance, argmax-faithful.
-  - Meta-Llama-3.1-8B-4bit (adaptive PLD, max_draft=24): EDIT **1.46x**, DOC **~1.9x**,
+  - Meta-Llama-3.1-8B-4bit (adaptive PLD, max_draft=24): EDIT **1.46x**, DOC **2.05x**,
     realistic RAG-quote **1.34x (bit-exact)** — in/above the mission's 1.3-1.8x target.
   - Qwen3-8B-4bit (adaptive PLD, max_draft=24): EDIT **2.09x**, DOC **2.94x** (it copies input
     most literally). 8B copies less literally than 3B but still clears the goal on these tasks.
@@ -29,9 +29,12 @@ written so a stranger with the same machine can reproduce it. This is what gets 
 |-------|------|-----|--------------------|------|-----|-------|
 | Llama-3.2-3B-4bit | 2.3-2.9x | — | — | (loss) | — | ~neutral |
 | Qwen3-4B-4bit | **1.51x** | **1.84x** | 1.08x | 0.89x | — | 0.94x |
-| Meta-Llama-3.1-8B-4bit | **1.46x** | **~1.9x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
+| Meta-Llama-3.1-8B-4bit | **1.46x** | **2.05x** | **1.34x** (bit-exact) | 0.97x | 0.93x | 0.89x |
 | Qwen3-8B-4bit | **2.09x** | **2.94x** | (n/a) | 0.92x | 0.90x | 0.96x |
-All FOUR target models characterized. Win is driven by how verbatim the model reproduces input
+Params (tuned): **max_draft=24, ngram_max=3** are the measured sweet spots. ngram_max sweep on
+Qwen3-8B doc: ng2=2.60x, ng3=2.94x, ng4=2.80x (3 is best). max_draft sweep: md8=1.59x,
+md16=2.31x, md24=2.94x, md32=2.19x (24 is best; beyond it the verify forward costs more than the
+extra acceptance buys). All FOUR target models characterized. Win is driven by how verbatim the model reproduces input
 (Qwen3-8B copies most → biggest wins); every model wins on copy-heavy edit/doc, ~neutral on
 open-ended (adaptive). longdoc(RAG-quote) win shrinks on faster/smaller models (4B 1.08x: higher
 relative per-forward overhead, lower acceptance) but holds on 8B (Llama 1.34x bit-exact).
