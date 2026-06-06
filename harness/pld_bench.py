@@ -253,7 +253,7 @@ def main():
 
     pdiff = [(b - a) / a * 100 for a, b in zip(plain_eff, pld_eff)]
     mean_d = statistics.mean(pdiff)
-    sd_d = statistics.pstdev(pdiff) if len(pdiff) > 1 else 0
+    sd_d = statistics.stdev(pdiff) if len(pdiff) > 1 else 0  # sample stdev (n-1)
     sem_d = sd_d / (len(pdiff) ** 0.5) if len(pdiff) > 1 else 0
     t = mean_d / sem_d if sem_d else float("inf")
     speedup = med(pld_eff) / med(plain_eff) if med(plain_eff) else None

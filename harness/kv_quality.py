@@ -57,13 +57,15 @@ def greedy_tokens(model, tokenizer, prompt, gen, kv_bits, kv_group_size):
                 tok = resp
             out.append(int(tok) if isinstance(tok, int) else tok)
         return out
-    for extra in ([{"sampler": sampler}] if sampler else []) + [{"temp": 0.0}, {}]:
+    # Require greedy (temp 0). Do NOT silently fall back to default (possibly stochastic)
+    # sampling — that would compare two random runs and void the lossless gate.
+    for extra in ([{"sampler": sampler}] if sampler else []) + [{"temp": 0.0}]:
         try:
-            ids = _run(extra)
-            break
+            return _run(extra)
         except TypeError:
             continue
-    return ids
+    raise RuntimeError("kv_quality requires greedy decoding but neither a sampler nor temp=0 "
+                       "kwarg was accepted by this mlx-lm; refusing to fall back to default sampling")
 
 
 def main():

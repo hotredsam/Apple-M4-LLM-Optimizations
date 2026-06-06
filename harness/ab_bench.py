@@ -121,7 +121,7 @@ def main():
     pdiff = [(b - a) / a * 100 for a, b in zip(a_eff, b_eff)]
     n = len(pdiff)
     mean_d = statistics.mean(pdiff)
-    sd_d = statistics.pstdev(pdiff) if n > 1 else 0.0
+    sd_d = statistics.stdev(pdiff) if n > 1 else 0.0  # sample stdev (n-1) for an honest SEM
     sem_d = (sd_d / (n ** 0.5)) if n > 1 else 0.0
     tstat = (mean_d / sem_d) if sem_d > 0 else float("inf")
     winrate = sum(1 for d in pdiff if d > 0) / n
@@ -130,7 +130,7 @@ def main():
     pdiff_dec = [(b - a) / a * 100 for a, b in zip(a_dec, b_dec) if a]
     nd = len(pdiff_dec)
     mean_dd = statistics.mean(pdiff_dec) if nd else 0.0
-    sd_dd = statistics.pstdev(pdiff_dec) if nd > 1 else 0.0
+    sd_dd = statistics.stdev(pdiff_dec) if nd > 1 else 0.0
     sem_dd = (sd_dd / (nd ** 0.5)) if nd > 1 else 0.0
     tstat_dec = (mean_dd / sem_dd) if sem_dd > 0 else float("inf")
     winrate_dec = (sum(1 for d in pdiff_dec if d > 0) / nd) if nd else 0.0

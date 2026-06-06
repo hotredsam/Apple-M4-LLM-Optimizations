@@ -71,7 +71,7 @@ def run_workload(model, tokenizer, wl, gen, rounds, cooldown, ngram_min, ngram_m
         gc.collect(); time.sleep(cooldown)
     pdiff = [(b - a) / a * 100 for a, b in zip(pe, de)]
     mean_d = statistics.mean(pdiff)
-    sd = statistics.pstdev(pdiff) if len(pdiff) > 1 else 0
+    sd = statistics.stdev(pdiff) if len(pdiff) > 1 else 0  # sample stdev (n-1) for honest SEM
     sem = sd / (len(pdiff) ** 0.5) if len(pdiff) > 1 else 0
     t = mean_d / sem if sem else float("inf")
     return {
