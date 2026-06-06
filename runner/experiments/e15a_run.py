@@ -98,7 +98,8 @@ def log_ledger(model, wl, res):
     notes = (f"PLD {wl}: {res['speedup_x']:.2f}x eff (Δ{res['mean_paired_delta_pct']:+.0f}%, "
              f"t={res['t_stat']:.1f}); accept {res['median_accept']*100:.0f}%, "
              f"tok/fwd {res['median_tokens_per_forward']:.2f}; argmax-faithful; "
-             f"bit-exact match_prefix worst {res['worst_match_prefix']:.3f}; prompt {res['prompt_tokens']}tok")
+             f"vs-sequential match_prefix worst {res['worst_match_prefix']:.3f} "
+             f"(1.0=bit-exact; <1=FP branch); prompt {res['prompt_tokens']}tok")
     cmd = [sys.executable, "runner/ledger.py", "log", "--id", f"e15a_{wl}",
            "--title", f"PLD prompt-lookup ({wl})", "--status", status,
            "--model", model, "--workload", wl,

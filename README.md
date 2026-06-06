@@ -7,8 +7,11 @@ The goal is to discover a collection of **small, individually-modest (1–10%), 
 This repo is built to be **pointed at an autonomous agent (Claude Code)** that runs for **2+ days**, surviving the rolling 5-hour usage windows via auto-resume. All durable state lives on disk, so a cold agent can read the repo and know exactly where it is.
 
 ## Results so far (2026-06-06) — full writeup in `state/SHAREABLE_FINDINGS.md`
-**The one reachable, flag/Python-level win is PLD (Prompt-Lookup Decoding).** It is lossless
-(argmax-faithful), needs no draft model, and accelerates *input-grounded* tasks (code-editing,
+**The one reachable, flag/Python-level win is PLD (Prompt-Lookup Decoding).** It is
+**argmax-faithful** (quality-neutral: it only ever emits the model's own greedy argmax — lossless
+in distribution, though not bit-identical to sequential greedy because the batched verify forward
+has different floating-point rounding), needs no draft model, and accelerates *input-grounded*
+tasks (code-editing,
 doc-editing, RAG-with-quoting, summarize-extract) where the output copies spans of the input:
 
 | model | code/doc edit | RAG-quote (realistic) | open-ended (chat/essay) |
