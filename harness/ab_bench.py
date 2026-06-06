@@ -59,9 +59,15 @@ def main():
     ap.add_argument("--b-kv-bits", type=int, default=None, dest="b_kv_bits")
     ap.add_argument("--b-kv-group-size", type=int, default=None, dest="b_kv_group_size")
     ap.add_argument("--b-quantized-kv-start", type=int, default=None, dest="b_quantized_kv_start")
+    # Arbitrary extra generate kwargs as JSON (e.g. '{"prefill_step_size": 4096}') — lets this
+    # tool pair ANY flag-level experiment, not just KV quant.
+    ap.add_argument("--a-extra", default=None, help="JSON dict of extra generate kwargs for A")
+    ap.add_argument("--b-extra", default=None, help="JSON dict of extra generate kwargs for B")
     ap.add_argument("--label", default="")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    a_extra = json.loads(args.a_extra) if args.a_extra else None
+    b_extra = json.loads(args.b_extra) if args.b_extra else None
 
     import mlx.core as mx
     if args.wired_limit_gb:
@@ -79,12 +85,13 @@ def main():
 
     def one(cfg, gen=None):
         return run_once(model, tokenizer, prompt, gen if gen is not None else args.gen,
-                        cfg["kv_bits"], cfg["kv_group_size"], cfg["quantized_kv_start"])
+                        cfg["kv_bits"], cfg["kv_group_size"], cfg["quantized_kv_start"],
+                        extra_kwargs=cfg.get("extra"))
 
     A = {"kv_bits": args.a_kv_bits, "kv_group_size": args.a_kv_group_size,
-         "quantized_kv_start": args.a_quantized_kv_start}
+         "quantized_kv_start": args.a_quantized_kv_start, "extra": a_extra}
     B = {"kv_bits": args.b_kv_bits, "kv_group_size": args.b_kv_group_size,
-         "quantized_kv_start": args.b_quantized_kv_start}
+         "quantized_kv_start": args.b_quantized_kv_start, "extra": b_extra}
     print(f"  A = {A}")
     print(f"  B = {B}")
 

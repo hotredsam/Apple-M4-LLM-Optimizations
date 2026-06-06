@@ -75,8 +75,13 @@ def reset_peak_mem():
         pass
 
 
-def run_once(model, tokenizer, prompt, gen_tokens, kv_bits, kv_group_size, quantized_kv_start):
-    """One generation. Returns dict of measured quantities using wall-clock for honesty."""
+def run_once(model, tokenizer, prompt, gen_tokens, kv_bits, kv_group_size,
+             quantized_kv_start, extra_kwargs=None):
+    """One generation. Returns dict of measured quantities using wall-clock for honesty.
+
+    extra_kwargs: optional dict of additional stream_generate/generate_step kwargs (e.g.
+    {"prefill_step_size": 4096}) — lets ab_bench run ANY flag-level experiment, not just KV.
+    """
     from mlx_lm import stream_generate
 
     reset_peak_mem()
@@ -86,6 +91,8 @@ def run_once(model, tokenizer, prompt, gen_tokens, kv_bits, kv_group_size, quant
                  ("quantized_kv_start", quantized_kv_start)):
         if v is not None:
             kwargs[k] = v
+    if extra_kwargs:
+        kwargs.update(extra_kwargs)
 
     t_start = _now()
     t_first = None
