@@ -33,19 +33,31 @@
 - Config file: results/best_stack.json  (does not exist yet — no keepers)
 - Aggregate effective tok/s vs baseline: n/a (baseline not yet established)
 
-## BREAKTHROUGH THIS SESSION — PLD (e15a) is the keeper
-PLD (prompt-lookup / n-gram self-speculation, custom-implemented in harness/pld_bench.py since
-mlx-lm has no native PLD) is LOSSLESS and a BIG win on input-grounded workloads. Validated on
-3B EDIT workload: **2.38x effective** (24.0->57.2 tok/s), 64% acceptance, 5.56 tokens/forward,
-match_prefix 1.000. Bound-agnostic (cuts forward passes) so it beats the dequant-bound wall.
-Mechanism: a verify forward over (k+1) tokens costs ~2x a 1-token forward, so PLD wins when
-acceptance emits >2 tokens/forward (heavy-copy tasks: code-edit, doc-edit, RAG-quote). ~Neutral
-/slight-loss on open-ended (essay/chat: ~9% acceptance). This is THE deliverable.
-- Reviewed correct by subagent. Losslessness measured via match-prefix (greedy), tolerant of FP
-  tie-break divergence.
-- IN FLIGHT (task b8vk6czr2): rigorous e15a sweep on Llama-3.1-8B across edit,doc,rag,code,essay
-  (6 rounds each, paired), logging per-workload to ledger (id e15a_<wl>). Log
-  results/tmp/e15a_8b_llama.log. THEN run same on Qwen3-8B.
+## KEY RESULT THIS SESSION — PLD (e15a) is the one reachable win (workload+model dependent)
+PLD (prompt-lookup / n-gram self-speculation, custom-built in harness/pld_bench.py; mlx-lm has
+no native PLD). Argmax-faithful (quality-neutral; not bit-exact — batched-verify FP can take an
+equal-valid greedy branch; plain greedy IS deterministic, confirmed). Bound-agnostic (cuts
+forward passes) so it beats the dequant wall. Reviewed correct by subagent.
+- 3B EDIT: 2.38x effective (24->57 tok/s), 64% accept, 5.56 tok/fwd. HUGE.
+- 8B (Llama-3.1) NON-adaptive: EDIT 1.15x, DOC 1.44x (KEEPERS); rag/code/essay 0.70-0.74x (NET
+  LOSS — 8B copies less literally, 5-8% accept). So PLD is a PER-WORKLOAD win, not universal.
+- Mechanism: ~11-tok verify forward ≈ 2x a 1-tok forward => need >2 tok/fwd (i.e. high accept)
+  to win. Copy-heavy (edit/doc/RAG-quote) win; open-ended lose.
+- ADAPTIVE mode (sticky skip-when-copy-poor + re-probe) bounds the open-ended downside but
+  residual loss remains from prototype per-step PYTHON overhead (3B essay -29%->-17%); on slower
+  8B the relative overhead is smaller. Honest framing in SHAREABLE_FINDINGS: PLD = per-workload
+  toggle (enable for code/doc edit, RAG-quote, summarize-extract; off/adaptive for chat/essay).
+- IN FLIGHT (task bouqkh9vm): canonical ADAPTIVE e15a on Llama-3.1-8B (edit,doc,rag,code,essay,
+  6 rounds). Log results/tmp/e15a_8b_llama_adaptive.log. Non-adaptive results saved in
+  results/e15a_*Llama*.json + ledger (e15a_<wl> rows).
+- SHAREABLE_FINDINGS.md PLD writeup is DRAFTED (update 8B table with canonical adaptive numbers
+  when bouqkh9vm finishes).
+
+## NEXT after bouqkh9vm: 
+1. Update PLD writeup table w/ adaptive 8B numbers. 2. e16 prefill_step_size sweep on
+   Qwen3-4B@8192 (safe; runner/experiments/e16_prefill_sweep.py) — the lossless prefill lever
+   (prefill dominates long-ctx effective; e01 made it worse so this matters). 3. Optional:
+   Qwen3-8B PLD. 4. PLD param tuning (max_draft/ngram) if pursuing. 5. Final state refresh.
 
 ## In flight history
 - e01 DONE -> REVERTED (KV q8 net-negative; see DECISIONS_LOG). 8B@8192 e01 THRASHED (memory).
