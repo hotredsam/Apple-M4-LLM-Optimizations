@@ -10,6 +10,18 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~03:30] e16 prefill_step_size sweep (Qwen3-4B ctx8192) — REVERTED (no win)
+Hypothesis: prefill dominates long-ctx effective (Finding 2); tuning the prompt chunk size
+might speed prefill. Predicted +5%.
+What changed: swept prefill_step_size {512,1024,2048,4096,8192} (interleaved 4 rounds, lossless
+by construction). Result: default 2048 is already optimal — 512=-3.2%, 1024=-1.6%, 4096=-0.2%,
+8192=-2.0% effective (all within the ~3% noise). TTFT essentially flat (25.6-27.5s).
+Decision: REVERT. Prefill is compute-bound (large matmuls); chunk size changes neither the
+total FLOPs nor (much) the dispatch/memory profile here, so there's no lever. The long-ctx
+prefill bottleneck needs a faster attention/prefill KERNEL (from-source MLX), not a flag.
+Repro: python runner/experiments/e16_prefill_sweep.py --model mlx-community/Qwen3-4B-4bit
+  --context 8192. Output results/e16_*.json.
+
 ## [2026-06-06 ~02:00] e01 Symmetric KV quant (q8) @ Qwen3-4B ctx8192 — REVERTED (effective -13.8%)
 Hypothesis: q8 KV cuts KV bytes/token => +5-15% at long ctx (catalog). Predicted +10%.
 What changed: stream_generate kv_bits=8, kv_group_size=64, quantized_kv_start=0 (paired vs

@@ -95,6 +95,11 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   mlx-lm.** stream_generate wires the model to ~11.8 GB for the whole generation; the decode
   loop already uses mx.async_eval (no per-token blocking sync). No Python-level win available;
   don't reimplement (docs/09).
+- **prefill_step_size tuning is a no-op** — the mlx-lm default (2048) is already optimal on the
+  base M4. Sweeping {512,1024,2048,4096,8192} at ctx 8192 gave -3.2%..+0% effective (all within
+  noise). Prefill is compute-bound, so chunk size doesn't change total work. The long-context
+  prefill bottleneck (which dominates effective tok/s) needs a faster prefill/attention kernel,
+  not a flag.
 - **Forcing extra wired memory (mx.set_wired_limit) on small models hurt** measurement
   stability on this swap-saturated box (3B@2048 spread 8.6% -> 16.7%): evicting other apps
   causes churn. mlx-lm already sets the right wired limit during generation anyway.
