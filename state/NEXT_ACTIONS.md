@@ -20,7 +20,23 @@ A/B, keep≥1.05 & t>2.5, argmax-faithful, 16GB, py3.13 venv, log everything). N
 - [ ] e20 dynamic draft length (dir #4): entropy/confidence-gate num_draft per step.
 - [ ] e21 batch>1 / parallel-sampling headroom (dir #5): compute-bound => small batch may be ~free.
   Log as CAPABILITY finding (throughput/best-of-n), NOT a batch=1 latency regression.
-- [ ] e22 cross-products (dir #6): cheaper-dequant target × optimal num_draft; hybrid × format.
+- [done] e22 cross-products (dir #6): ASSESSED — batched-spec ragged/high-effort; dynamic-draft×PLD
+  hybrid < routing (e17 reverted). Routing + batch is the composition. Not pursued.
+
+### Phase 4 RESULTS (dirs 1-6 complete): KEPT e20 (dynamic draft length, improves draft-SD),
+### e21 (batch>1 throughput capability). REVERTED/CLOSED e17 (hybrid), e18 (quant format),
+### e19 (CPU draft). See DECISIONS_LOG + SHAREABLE_FINDINGS. DONE bar (a) met; continuing on
+### own-hypotheses (mission: novelty is the point).
+
+## Phase 4b — own hypotheses (NEW, not in the original 6)
+- [ ] e23 PROMPT-CACHE REUSE across requests (shared-prefix prefill caching). mlx-lm has
+  make_prompt_cache + save/load (models/cache.py, cache_prompt.py). Prefill a long SHARED prefix
+  (system prompt) ONCE, reuse the KV cache for many short requests → eliminates re-prefill of the
+  shared prefix → big EFFECTIVE tok/s win on the common long-system-prompt + short-turn workload.
+  Reachable, honest (measure on a realistic shared-prefix workload). HIGH value, next up.
+- [ ] e24 multi-candidate / tree draft (sample top-k drafts, verify via batch e21) — combines batch
+  + speculation; needs tree-ish verify (mlx-lm lacks tree-attn) — scope carefully, likely hard.
+- [ ] e25 quantized-activations or KV-offload-for-capacity — closer to fences/kernel; assess first.
 
 ## (Prior run — COMPLETE) reachable flag/Python work
 > reachable (flag/Python-level) optimization work was completed in the prior run. See
