@@ -2,6 +2,20 @@
 
 > A fresh agent reads this first (after CLAUDE.md) to continue with zero chat history.
 
+## PHASE 4 — NOVEL EXPLORATION (NEW mission, started 2026-06-06; DONE bar reset; see autoresume/session_prompt.md)
+Higher bar: NOVEL wins only; hard fences on settled dead-ends. Progress this run:
+- e21 batch>1 throughput: KEPT (CAPABILITY) — ~1.9x total tok/s at B=4 on both 8B (saturates B4,
+  compute-bound); best-of-4 ~2x not 4x (quality lever in 16GB). harness/batch_bench.py.
+- e20 dynamic confidence-gated draft length: KEPT — beats fixed num_draft (essay 1.16->1.33x,
+  code 1.11->1.19x; even beats native fixed draft-SD 1.29x). conf_thresh~0.7, max~8. Improves
+  draft-SD. Needs custom loop (harness/hybrid_bench.py --ngram-min 99 --num-draft 8 --conf-thresh 0.7).
+- e17 single-pass gated hybrid (PLD+draft): REVERTED — argmax-faithful but dominated by routing.
+- e18 quant-format (mxfp4/nvfp4): REVERTED — affine int4 fastest+best; float formats slower. Closed.
+DONE bar (a) MET (2 new keepers: e20,e21) but mission says keep exploring. REMAINING dirs:
+e19 heterogeneous CPU/E-core draft (high-risk; naive=draft on critical path=likely neg; real win
+needs pipelining), e22 cross-products (batched-speculative; dynamic-draft × PLD). New harnesses:
+harness/batch_bench.py, harness/hybrid_bench.py (dual-cache, conf_thresh, ngram gate; argmax-faithful).
+
 ## Run status
 - Phase: WRITEUP / reachable-work COMPLETE (phases: setup→baseline→bound→banking→research→writeup)
 - Last updated: 2026-06-06 (session 1).
