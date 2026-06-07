@@ -10,6 +10,23 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-07 ~00:10] e20 dynamic confidence-gated draft length — KEPT (Phase 4, dir#4; improves draft-SD)
+Hypothesis: the fixed-num_draft optimum was LOW (1-2) because verify cost grows with proposed
+length; gating draft length by the DRAFT MODEL's confidence (propose more only while top-prob is
+high, stop early when uncertain) should beat fixed — more accepted tokens per verify when the
+draft is sure, no wasted verify when it isn't. Implemented as conf_thresh in hybrid_bench's draft
+path (stop when draft top-prob < τ, cap at max num_draft); tested draft-only (n-gram disabled) so
+fixed-vs-dynamic is apples-to-apples in the SAME custom loop (isolates the policy from the loop's
+Python overhead). 8B, paired vs plain.
+Result: essay fixed(nd2)=1.16x → dynamic(max8,τ0.7)=1.33x (t=2.6); code fixed=1.11x → dynamic=1.19x
+(t=3.5). τ0.85 too strict (essay back to 1.18x). The dynamic τ0.7 essay (1.33x) even BEATS the
+NATIVE mlx-lm fixed-nd2 draft-SD (1.29x) DESPITE the custom loop's Python overhead → the policy's
+gain is real and a native impl would gain more. Argmax-faithful throughout. DECISION: KEEP — a
+better speculation policy than fixed num_draft; improves the draft-SD keeper (~+7-15% relative).
+USE: dynamic draft length, τ≈0.7, max≈8 (needs the custom decode loop — mlx-lm's native
+speculative_generate_step is fixed-nd; this is a Python-level win / feature-request candidate).
+Repro: harness/hybrid_bench.py --ngram-min 99 --num-draft 8 --conf-thresh 0.7.
+
 ## [2026-06-06 ~23:50] e21 batch>1 throughput headroom — KEPT as a CAPABILITY finding (Phase 4, dir#5)
 Hypothesis: decode is dequant/compute-bound, so a batched forward reads+dequantizes the shared
 weights ONCE across B streams → total throughput rises far above B=1 until compute saturates

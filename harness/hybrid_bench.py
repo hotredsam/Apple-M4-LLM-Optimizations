@@ -45,7 +45,7 @@ def _prefill(model, cache, ids):
 
 
 def hybrid_generate(target, draft, prompt_ids, max_tokens, ngram_min, ngram_max, max_draft,
-                    num_draft, stop_ids=None):
+                    num_draft, stop_ids=None, conf_thresh=0.0):
     import mlx.core as mx
     from mlx_lm.models import cache as cm
     tc = cm.make_prompt_cache(target)
@@ -82,13 +82,20 @@ def hybrid_generate(target, draft, prompt_ids, max_tokens, ngram_min, ngram_max,
                 mx.eval([c.state for c in dc])
                 stats["catchup_tokens"] += len(miss)
             dpos = len(committed) - 1
-            # propose num_draft tokens from cur (autoregressive on draft)
+            # propose draft tokens from cur (autoregressive on draft).
+            # e20 DYNAMIC draft length: if conf_thresh>0, stop early when the draft model's top
+            # probability drops below it (propose more only while confident; cap at num_draft).
             dtoks = []
             y = cur
             for _ in range(num_draft):
                 lg = draft(mx.array([y])[None], cache=dc)
-                y = int(mx.argmax(lg[0, -1, :]).item())
+                row = lg[0, -1, :]
+                y = int(mx.argmax(row).item())
                 dtoks.append(y)
+                if conf_thresh > 0.0:
+                    p = float(mx.max(mx.softmax(row)).item())
+                    if p < conf_thresh:
+                        break
             # dc has now processed committed[:-1] + [cur] + dtoks[:-1]
         # cap drafts so we don't exceed max_tokens (need room for the +1 bonus)
         room = max_tokens - (len(committed) - gen_start) - 1
@@ -170,6 +177,8 @@ def main():
     ap.add_argument("--ngram-min", type=int, default=1, dest="ngram_min")
     ap.add_argument("--max-draft", type=int, default=24, dest="max_draft")
     ap.add_argument("--num-draft", type=int, default=2, dest="num_draft")
+    ap.add_argument("--conf-thresh", type=float, default=0.0, dest="conf_thresh",
+                    help="e20 dynamic draft: stop drafting when draft top-prob < this (0=fixed length)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -182,21 +191,23 @@ def main():
     # losslessness check vs plain greedy (must match modulo FP)
     pg, _ = plain_generate(target, pids, min(args.gen, 128))
     hg, hs0 = hybrid_generate(target, draft, pids, min(args.gen, 128),
-                              args.ngram_min, args.ngram_max, args.max_draft, args.num_draft)
+                              args.ngram_min, args.ngram_max, args.max_draft, args.num_draft,
+                              conf_thresh=args.conf_thresh)
     mf = match_prefix_frac(pg, hg)
     print(f"  LOSSLESS check (hybrid vs plain greedy): match_prefix={mf:.3f} "
           f"({'OK' if mf >= 0.98 else 'FAIL — cache bug?'})")
 
     # warmup
     plain_generate(target, pids, 16)
-    hybrid_generate(target, draft, pids, 16, args.ngram_min, args.ngram_max, args.max_draft, args.num_draft)
+    hybrid_generate(target, draft, pids, 16, args.ngram_min, args.ngram_max, args.max_draft, args.num_draft, conf_thresh=args.conf_thresh)
 
     pe, he, accs, ng, md, tpf = [], [], [], [], [], []
     for i in range(args.pairs):
         _, ps = plain_generate(target, pids, args.gen)
         time.sleep(args.cooldown)
         hgen, hsx = hybrid_generate(target, draft, pids, args.gen, args.ngram_min,
-                                    args.ngram_max, args.max_draft, args.num_draft)
+                                    args.ngram_max, args.max_draft, args.num_draft,
+                                    conf_thresh=args.conf_thresh)
         pe.append(ps["effective"]); he.append(hsx["effective"])
         accs.append(hsx["accept_rate"]); tpf.append(hsx["tokens_per_forward"])
         ng.append(hsx["ngram_steps"]); md.append(hsx["model_steps"])
