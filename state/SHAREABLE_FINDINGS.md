@@ -70,6 +70,23 @@ its input (Qwen3-8B copies most → biggest edit/doc wins); accept rates: edit/d
   md24=2.94x, md32=2.19x (24 best); ngram_max sweep ng2=2.60x, ng3=2.94x, ng4=2.80x (3 best). The
   sweeps were run non-adaptive; the canonical table above re-ran the chosen 24/3 WITH adaptive.
 
+## Which speculator to use (PLD vs draft-SD) — complete comparison on Meta-Llama-3.1-8B-4bit
+Effective-tok/s speedup vs plain greedy (paired, temp 0); both are lossless/argmax-faithful:
+| workload | PLD | draft-SD | use |
+|----------|-----|----------|-----|
+| doc-edit (verbatim reproduce) | **2.02x** | — | **PLD** |
+| code-edit (verbatim reproduce) | **1.45x** | — | **PLD** |
+| RAG-quote (longdoc) | **1.27x** | 1.18x | **PLD** (both help) |
+| code generation | ~0.93x (neutral) | **1.28x** | **draft-SD** |
+| essay | ~0.91x (neutral) | **1.29x** | **draft-SD** |
+| chat | ~neutral | **1.19x** | **draft-SD** |
+ROUTING RULE: **copy-heavy / verbatim-reproduce → PLD; generate-from-scratch → draft-SD.** PLD
+is the bigger win where the output copies the input; draft-SD is the broad safe accelerator that
+helps EVERYWHERE (even RAG-quote 1.18x), so "draft-SD by default, PLD when you know the output
+will copy the input" is a reasonable single policy. (A single in-loop hybrid that picks the draft
+source per-step is the obvious next step but needs careful dual-KV-cache management — left as
+future work; per-request routing by this rule captures most of the benefit.)
+
 ## The stack (current keepers)
 | # | optimization | effective Δ | quality | maturity | notes |
 |---|--------------|-------------|---------|----------|-------|
