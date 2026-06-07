@@ -1,7 +1,30 @@
 # NEXT_ACTIONS  (prioritized queue)
 
-> Status 2026-06-06: reachable (flag/Python-level) optimization work is COMPLETE. See
-> RESUME_STATE.md + SHAREABLE_FINDINGS.md. Only kernel-level work remains (deferred, risky).
+## Phase 4 — NOVEL exploration (NEW multi-day mission, 2026-06-06; bar reset, DONE cleared)
+Prior run shipped PLD + draft-SD and proved the obvious space is mined out. New bar: NOVEL wins
+(faster effective tok/s, or more quality/capability in 16 GB). Decode is DEQUANT/COMPUTE-bound →
+favor pass-cutting / compute-cutting / idle-hardware levers, NOT byte-cutting. Fences (DO NOT
+redo unless materially different + cite log): KV-quant, prefill_step_size, sync-kill, resident
+weights, qmv dequant-min, fused-KV-SDPA-for-speed. Discipline unchanged (effective tok/s, paired
+A/B, keep≥1.05 & t>2.5, argmax-faithful, 16GB, py3.13 venv, log everything). New ids e17+.
+- [in-progress] e17 CONFIDENCE-GATED single-pass hybrid (dir #1): harness/hybrid_bench.py is built
+  + argmax-faithful but naive n-gram-first loses on generative (0.62x essay: spurious short
+  matches + draft-cache switch churn). GATE = require n-gram match length >= G (raise ngram_min)
+  so it only fires on confident/long matches; on generative it falls through to the draft model
+  (few switches → low churn). Sweep G in {1,2,3} on edit+essay+code; WIN = beats per-request
+  routing on BOTH regimes. Most likely real win.
+- [ ] e18 quant-FORMAT / group-size sweep (dir #2): affine-4bit vs MXFP4/NVFP4, group 32/64/128 —
+  cheaper-to-dequant format → higher effective tok/s at acceptable argmax-faithfulness? (targets
+  the compute-bound limiter directly). Needs the format-converted model weights (mlx_lm.convert).
+- [ ] e19 heterogeneous SD (dir #3): draft on CPU/E-cores (or ANE) off the GPU bus. High novelty/risk.
+- [ ] e20 dynamic draft length (dir #4): entropy/confidence-gate num_draft per step.
+- [ ] e21 batch>1 / parallel-sampling headroom (dir #5): compute-bound => small batch may be ~free.
+  Log as CAPABILITY finding (throughput/best-of-n), NOT a batch=1 latency regression.
+- [ ] e22 cross-products (dir #6): cheaper-dequant target × optimal num_draft; hybrid × format.
+
+## (Prior run — COMPLETE) reachable flag/Python work
+> reachable (flag/Python-level) optimization work was completed in the prior run. See
+> RESUME_STATE.md + SHAREABLE_FINDINGS.md. Kept: PLD, draft-SD. Kernel-level work deferred.
 
 ## DONE
 - [done] Phase 0: sysinfo verify, env (py3.13 venv), 4 models + refs, baselines (all 4 x 3 ctx),

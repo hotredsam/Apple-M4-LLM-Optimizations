@@ -10,6 +10,25 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~23:00] e17 confidence-gated single-pass HYBRID speculator — REVERTED (Phase 4, dir#1)
+Hypothesis: a single decode that uses n-gram drafts (PLD) when a CONFIDENT/long match exists else
+a draft-model proposal would beat per-request routing on BOTH regimes. Built harness/hybrid_bench.py
+(dual-KV-cache, lazy draft-cache catch-up; ARGMAX-FAITHFUL — losslessness check passes). Gate =
+require n-gram match length >= G (raise ngram_min); higher G drops spurious short matches on
+generative text (→ fewer n-gram/model switches → less catch-up churn).
+3B sweep confirmed the GATE WORKS: essay 0.73→0.90→0.96x as G=1→2→3 (all lossless); edit ~4.5-4.9x
+(n-gram dominates). But 3B is a bad draft-SD target (small fast target) so generative can't beat
+draft-SD there. 8B sweep (the decision case): essay g3 1.31x (t=6.5 — only TIES draft-SD 1.29x);
+edit g2 median 1.25x BUT paired t=-0.1 (WORSE than routing-to-PLD 1.45x — the Python per-step
+overhead + draft-cache catch-up on n-gram misses eats PLD's edge); code noisy (g2 1.13x t=1.6,
+g3 contradictory). High run-to-run variance (median vs paired-delta disagree) from variable
+n-gram/model switching. DECISION: REVERT — dominated by per-request routing (worse on copy-heavy,
+only ties on essay, noisy on code). Keep-rule (≥1.05 & t>2.5 on BOTH regimes) not met. Mechanism:
+unifying in one Python pass costs more (overhead + switching) than the routing decision saves; a
+native C++ hybrid might differ but that's a kernel/library effort. Routing (copy-heavy→PLD,
+generative→draft-SD) remains the recommendation. Lossless construction validated; not a keeper.
+Repro: harness/hybrid_bench.py --ngram-min G ... (results/tmp/e17_8b_*.json).
+
 ## [2026-06-06 ~12:30] e15-draft draft-model speculative decoding — KEPT (open-ended complement to PLD)
 Hypothesis: a small draft model could speed up OPEN-ENDED generation (chat/essay) where PLD is
 neutral (nothing to copy). Catalog predicted ~1.0x (bandwidth-bound assumption). Tested on this
