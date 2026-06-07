@@ -10,6 +10,23 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-07 ~01:20] e23 prompt-cache REUSE (shared-prefix prefill caching) — KEPT (Phase 4b own-hyp; strongest)
+Hypothesis: the common long-SYSTEM-prompt + short-turn workload re-prefills the long shared prefix
+every request; cache it ONCE and reuse → eliminate per-request shared-prefix prefill → big
+EFFECTIVE tok/s win. Built harness/cache_reuse_bench.py: prefill [system] once into a KV cache;
+per request prefill only [user] + decode, then trim_prompt_cache back to len(system). A=full
+prefill [system+user] per request; B=reuse. paired.
+Result (8B, sys 1500 tok, gen 64): Llama-3.1-8B per-request effective A 3.80 -> B 9.66 = 2.54x
+(t=15.7), BIT-EXACT (match 1.000). Qwen3-8B 3.97 -> 9.90 = 2.50x (t=14.1), argmax-faithful (4/6
+queries bit-exact, 2/6 diverge from chunk-tiling FP near-ties — quality-neutral). One-time system
+prefill ~7-8s, amortized over many requests. DECISION: KEEP — strong, lossless, on a very common
+workload. Attacks PREFILL (the half of effective tok/s that PLD/draft-SD don't touch) so it STACKS
+with them. CORRECTNESS: caught + fixed an off-by-one in my cache-trim (must trim len(user)+gen-1,
+NOT +gen — the last generated token is never fed into the cache; over-trim corrupts the shared
+prefix). Isolated tests then confirmed reuse==full-prefill bit-exact and trim restores offset
+exactly. (This is the "suspect measurement artifacts / cache bugs before believing a win" discipline
+paying off — the 2.5x survived the fix.) Repro: harness/cache_reuse_bench.py --sys-tokens 1500 --gen 64.
+
 ## [2026-06-07 ~00:25] e19 heterogeneous draft-on-CPU — REVERTED/CLOSED (Phase 4, dir#3)
 Hypothesis: run the draft model on CPU/E-cores so it stops contending with the GPU target.
 Microbench (1B single-token forward): GPU 17.06 ms/tok (58.6 tok/s) vs CPU (mx.stream(mx.cpu))

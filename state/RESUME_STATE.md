@@ -4,6 +4,9 @@
 
 ## PHASE 4 — NOVEL EXPLORATION (NEW mission, started 2026-06-06; DONE bar reset; see autoresume/session_prompt.md)
 Higher bar: NOVEL wins only; hard fences on settled dead-ends. Progress this run:
+- e23 prompt-cache REUSE (Phase 4b own-hyp): KEPT — STRONGEST. ~2.5x per-request effective on the
+  long-system-prompt+short-turn workload (Llama 3.80->9.66 bit-exact; Qwen3 3.97->9.90 argmax-faithful).
+  Attacks PREFILL => STACKS with PLD/draft-SD. harness/cache_reuse_bench.py. (Fixed off-by-one trim.)
 - e21 batch>1 throughput: KEPT (CAPABILITY) — ~1.9x total tok/s at B=4 on both 8B (saturates B4,
   compute-bound); best-of-4 ~2x not 4x (quality lever in 16GB). harness/batch_bench.py.
 - e20 dynamic confidence-gated draft length: KEPT — beats fixed num_draft (essay 1.16->1.33x,

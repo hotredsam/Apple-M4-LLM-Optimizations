@@ -197,6 +197,24 @@ and results/e15a_*.json.)
 - **Reproduce:** `python harness/sd_bench.py --target mlx-community/Meta-Llama-3.1-8B-Instruct-4bit
   --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2 --pairs 6`.
 
+## Phase 4 keeper — e23 prompt-cache reuse (the prefill win; STACKS with PLD/draft-SD)
+For the very common **long fixed system prompt + many short turns** workload (agents, chat),
+prefill the SHARED system prefix ONCE and reuse its KV for every request — per request, prefill
+only the short user suffix + decode, then trim the cache back to the shared prefix. Eliminates the
+dominant per-request prefill.
+- Measured (8B, system 1500 tok, gen 64, per-request EFFECTIVE tok/s): Meta-Llama-3.1-8B
+  3.80 → **9.66 (2.54×, t=15.7)**; Qwen3-8B 3.97 → **9.90 (2.50×, t=14.1)**. One-time system
+  prefill ~7-8 s, amortized over the request stream.
+- Quality: reuse is mathematically the same KV → **bit-exact on Llama**; **argmax-faithful on
+  Qwen3** (4/6 queries bit-exact, 2/6 take an equal-valid greedy branch from a chunk-tiling FP
+  near-tie — quality-neutral).
+- **Stacks** with PLD/draft-SD: e23 speeds PREFILL, they speed DECODE — orthogonal. The biggest
+  effective-tok/s win in this whole project for its target workload.
+- Implementation note: trim back by `len(user)+gen-1` (the last generated token is never fed into
+  the cache; trimming `+gen` over-trims by one and corrupts the shared prefix — caught + fixed).
+- Repro: `python harness/cache_reuse_bench.py --model <8B> --sys-tokens 1500 --gen 64`. (mlx-lm
+  also has save_prompt_cache/load_prompt_cache for persisting a shared prefix across processes.)
+
 ## Capability findings (Phase 4 — beyond batch=1 latency)
 ### e21 — batch>1 throughput headroom (lossless; a THROUGHPUT/quality lever, not a latency win)
 Because decode here is dequant/compute-bound, a batched forward dequantizes the shared weights
