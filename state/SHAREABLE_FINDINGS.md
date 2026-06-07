@@ -177,11 +177,12 @@ and results/e15a_*.json.)
 - **IMPROVED by e20 — DYNAMIC confidence-gated draft length beats fixed num_draft.** Instead of a
   fixed nd, draft until the draft model's top-prob drops below τ≈0.7 (cap ~8): propose long runs
   only when the draft is confident (cheap accepted tokens), stop early when unsure (no wasted
-  verify). Measured (same custom loop, fixed-vs-dynamic): essay 1.16→1.33x, code 1.11→1.19x; the
-  τ0.7 essay (1.33x) even beats native fixed draft-SD (1.29x) despite the prototype's Python
-  overhead. Argmax-faithful. Needs the custom decode loop (mlx-lm's native speculative path is
-  fixed-nd) — a Python-level win / upstream feature-request. Repro: hybrid_bench.py --ngram-min 99
-  --num-draft 8 --conf-thresh 0.7.
+  verify). Measured (same custom loop, fixed-vs-dynamic), GENERALIZES across families+workloads:
+  Llama-3.1-8B essay 1.16→1.33x, code 1.11→1.19x, chat 1.09→1.20x; Qwen3-8B essay 1.12→1.25x. All
+  argmax-faithful (~+7-15% rel). The τ0.7 essay (1.33x) even beats native fixed draft-SD (1.29x)
+  despite the prototype's Python overhead → native impl would gain more. τ0.85 too strict. Needs the
+  custom decode loop (mlx-lm's native speculative path is fixed-nd) — Python-level win / upstream
+  feature-request. Repro: hybrid_bench.py --ngram-min 99 --num-draft 8 --conf-thresh 0.7.
 - **Why it works here (vs the catalog's ~1.0x guess):** that guess assumed a bandwidth-bound
   machine where the draft competes for the bus. This machine is DEQUANT-bound: the 8B verify
   forward over k+1 tokens dequantizes the weights once, and a cheap 1B draft (≈1/8 the weights)

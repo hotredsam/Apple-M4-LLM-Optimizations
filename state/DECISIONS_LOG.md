@@ -10,6 +10,25 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-07 ~00:25] e19 heterogeneous draft-on-CPU — REVERTED/CLOSED (Phase 4, dir#3)
+Hypothesis: run the draft model on CPU/E-cores so it stops contending with the GPU target.
+Microbench (1B single-token forward): GPU 17.06 ms/tok (58.6 tok/s) vs CPU (mx.stream(mx.cpu))
+192.19 ms/tok (5.2 tok/s) = CPU is 11.3x SLOWER. In sequential SD the draft is ON THE CRITICAL
+PATH, so a 192 ms CPU draft per token dwarfs the ~83 ms 8B GPU verify → naive heterogeneous-SD
+loses badly. Even a pipelined version (overlap CPU draft of step k+1 with GPU verify of step k)
+fails: the CPU draft (192 ms) >> GPU verify (~83 ms) so the CPU becomes the pipeline bottleneck.
+The M4's CPU is simply too slow to be a useful draft source. ANE: same critical-path issue +
+per-dispatch overhead (docs deprioritized it). DECISION: CLOSE dir#3. Cheap decisive negative.
+
+## [2026-06-07 ~00:20] e22 cross-products — ASSESSED, not pursued (Phase 4, dir#6)
+(b) batched speculative decoding (e21 batch × draft-SD): each stream accepts a VARIABLE number of
+tokens per verify step → ragged/desynchronized batch, hard to keep in lockstep; high implementation
+effort + real bug risk for an uncertain compound gain. Deferred as scoped future work. (a)
+dynamic-draft (e20) × PLD n-gram = the gated hybrid + dynamic draft; but e17 showed the hybrid is
+dominated by routing (Python overhead + switch churn), and dynamic draft helps only the model path,
+not the copy-heavy weakness → expected to remain < routing. Not pursued. Routing (PLD copy-heavy,
+dynamic-draft-SD generative) + batch capability is the recommended composition.
+
 ## [2026-06-07 ~00:10] e20 dynamic confidence-gated draft length — KEPT (Phase 4, dir#4; improves draft-SD)
 Hypothesis: the fixed-num_draft optimum was LOW (1-2) because verify cost grows with proposed
 length; gating draft length by the DRAFT MODEL's confidence (propose more only while top-prob is

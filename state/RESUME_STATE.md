@@ -11,10 +11,16 @@ Higher bar: NOVEL wins only; hard fences on settled dead-ends. Progress this run
   draft-SD. Needs custom loop (harness/hybrid_bench.py --ngram-min 99 --num-draft 8 --conf-thresh 0.7).
 - e17 single-pass gated hybrid (PLD+draft): REVERTED — argmax-faithful but dominated by routing.
 - e18 quant-format (mxfp4/nvfp4): REVERTED — affine int4 fastest+best; float formats slower. Closed.
-DONE bar (a) MET (2 new keepers: e20,e21) but mission says keep exploring. REMAINING dirs:
-e19 heterogeneous CPU/E-core draft (high-risk; naive=draft on critical path=likely neg; real win
-needs pipelining), e22 cross-products (batched-speculative; dynamic-draft × PLD). New harnesses:
-harness/batch_bench.py, harness/hybrid_bench.py (dual-cache, conf_thresh, ngram gate; argmax-faithful).
+- e19 heterogeneous CPU draft: CLOSED — 1B on CPU is 11.3x slower than GPU (192 vs 17 ms/tok);
+  draft on critical path => loses; even pipelined, CPU draft >> GPU verify. M4 CPU too slow.
+- e22 cross-products: ASSESSED, not pursued — batched-speculative = ragged/high-effort/risky;
+  dynamic-draft×PLD hybrid expected < routing (e17 was reverted). Routing + batch is the composition.
+DIRECTIONS 1-6 ALL COVERED. Result: 2 NEW keepers (e20 dynamic draft, e21 batch capability) +
+4 negatives/closed (e17,e18,e19,e22). DONE bar (a) MET. New harnesses: harness/batch_bench.py,
+harness/hybrid_bench.py (dual-cache, conf_thresh, ngram gate; argmax-faithful).
+NEXT: generate NEW own-hypotheses (novelty is the point) OR, if exhausted, create results/DONE.
+Candidate own-hypotheses not yet tried: prompt-cache reuse across requests; speculative draft
+TREE/multi-candidate; quantized-activations; KV offload for capacity; longer-draft PLD on RAG.
 
 ## Run status
 - Phase: WRITEUP / reachable-work COMPLETE (phases: setup→baseline→bound→banking→research→writeup)
