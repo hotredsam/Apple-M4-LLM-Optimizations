@@ -10,6 +10,22 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-07 ~01:35] e24 batched multi-candidate speculation — ASSESSED, NOT pursued (Phase 4b cross-product)
+Premise: e21's batched forward is "~free", so verify K draft candidates for ~the cost of 1, accept
+best → higher acceptance. REASSESSED against e21's ACTUAL numbers: batch is ~half-price-per-candidate,
+NOT free (B=4→1.9x total = ~0.47x/candidate; B=2→1.43x). So K candidates cost ~K×0.5 verifies. For
+multi-candidate to win, best-of-K acceptance must beat single-candidate by MORE than that ~K×0.5
+verify penalty — a high bar, since the top-1 draft / most-recent n-gram site is usually already the
+best and extra candidates rarely extend the accepted prefix. Combined with HIGH implementation risk
+(batched KV-cache with per-candidate accept + collapse-to-batch-1 + continue — the same fiddly cache
+surgery that produced the e23 off-by-one), expected payoff does not justify the risk for an autonomous
+build ("cheap+certain before risky"). DECISION: log as assessed/deferred (future work if a cheaper
+batched-cache primitive exists or if a quick best-of-K-acceptance simulation shows large headroom).
+## [2026-06-07 ~01:35] e25 quant-activations / KV-offload, tree/Medusa heads — OUT OF REACHABLE SCOPE
+quant-activations + tree-attention (Medusa/EAGLE) need MLX Metal-kernel work or a trained head (not
+flag/Python-level); fused-KV is fenced (kernel, capacity-only). These are the remaining frontier but
+are kernel/training-level, outside the cheap+certain reachable scope of this run.
+
 ## [2026-06-07 ~01:20] e23 prompt-cache REUSE (shared-prefix prefill caching) — KEPT (Phase 4b own-hyp; strongest)
 Hypothesis: the common long-SYSTEM-prompt + short-turn workload re-prefills the long shared prefix
 every request; cache it ONCE and reuse → eliminate per-request shared-prefix prefill → big

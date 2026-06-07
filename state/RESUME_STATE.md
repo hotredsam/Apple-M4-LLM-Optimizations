@@ -21,9 +21,14 @@ Higher bar: NOVEL wins only; hard fences on settled dead-ends. Progress this run
 DIRECTIONS 1-6 ALL COVERED. Result: 2 NEW keepers (e20 dynamic draft, e21 batch capability) +
 4 negatives/closed (e17,e18,e19,e22). DONE bar (a) MET. New harnesses: harness/batch_bench.py,
 harness/hybrid_bench.py (dual-cache, conf_thresh, ngram gate; argmax-faithful).
-NEXT: generate NEW own-hypotheses (novelty is the point) OR, if exhausted, create results/DONE.
-Candidate own-hypotheses not yet tried: prompt-cache reuse across requests; speculative draft
-TREE/multi-candidate; quantized-activations; KV offload for capacity; longer-draft PLD on RAG.
+PHASE 4 RESULT: 3 NEW keepers (e23 prompt-cache reuse ~2.5x; e20 dynamic draft length; e21 batch
+capability) + negatives (e17,e18,e19) + assessed-not-pursued (e22, e24 multi-candidate, e25). The
+reachable flag/Python-level NOVEL space is now substantially EXPLORED. Remaining frontier is
+KERNEL/TRAINING-level (out of cheap+certain scope): e24 batched-multi-candidate (needs a cheap
+batched-cache-collapse primitive; batch is ~half-price/candidate so payoff<risk), tree/Medusa/EAGLE
+heads (training + tree-attn mlx-lm lacks), quant-activations + fused-KV (Metal kernel). DONE bar (a)
+met (3 keepers) AND reachable space ~exhausted (b) => results/DONE written. To push the kernel
+frontier, rm results/DONE + (optionally) authorize a from-source MLX build, as before.
 
 ## Run status
 - Phase: WRITEUP / reachable-work COMPLETE (phases: setup→baseline→bound→banking→research→writeup)

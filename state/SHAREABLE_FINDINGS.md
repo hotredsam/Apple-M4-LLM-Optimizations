@@ -50,6 +50,19 @@ written so a stranger with the same machine can reproduce it. This is what gets 
   Together they speed up both regimes losslessly; the further frontier is better drafting (e.g. a
   trained EAGLE-style head, tree attention) or the M5's matmul units.
 
+## Phase 4 (novel exploration) summary — 3 NEW keepers, all stack/compose with the originals
+The decode wall is dequant/compute-bound, so the wins that work cut PASSES, amortize PREFILL, or
+use idle batch headroom — not bytes. New keepers (full writeups below / in DECISIONS_LOG):
+- **e23 prompt-cache reuse** (~2.5× per-request effective on long-system-prompt+short-turn) — speeds
+  PREFILL.
+- **e20 dynamic confidence-gated draft length** — improves draft-SD (DECODE).
+- **e21 batch>1 throughput** (~1.9× total at B=4) — capability/quality (best-of-N).
+COMPOSITION (mechanistically additive — distinct phases): e23 cuts the prefill wall; PLD/draft-SD
+(+e20) cut the decode wall; effective = output/(reduced_prefill + reduced_decode), so they STACK
+(e.g. cached system prefix + dynamic-draft-SD decode on an agent workload). Negatives/closed this
+phase: e17 (hybrid<routing), e18 (quant-format: affine fastest), e19 (CPU-draft 11.3× slower),
+e22/e24 (multi-candidate: batch ~half-price/candidate, payoff<risk), e25 (kernel/training-level).
+
 ## PLD per-model / per-workload results — CANONICAL (adaptive=1, max_draft=24, ngram_max=3, 6 paired rounds, effective tok/s)
 | model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
 |-------|------|-----|---------------------|------|-------|---------------------------|
