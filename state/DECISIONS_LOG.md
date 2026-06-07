@@ -10,6 +10,39 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-06 ~23:50] e21 batch>1 throughput headroom — KEPT as a CAPABILITY finding (Phase 4, dir#5)
+Hypothesis: decode is dequant/compute-bound, so a batched forward reads+dequantizes the shared
+weights ONCE across B streams → total throughput rises far above B=1 until compute saturates
+(batching "nearly free" for THROUGHPUT). Built harness/batch_bench.py (minimal batched lockstep
+greedy decoder; mlx-lm's stream_generate is single-stream). Measured total tok/s vs B on both 8B.
+Result (ctx256, gen128, 3 runs, TOTAL tok/s): Llama-3.1-8B B1=12.1 → B2=17.3(1.43x) → B4=23.2(1.91x)
+→ B8=23.0(1.90x, saturated); Qwen3-8B 12.0 → 18.6(1.55x) → 22.1(1.85x) → 22.0(1.83x). 3B: B2 1.48x,
+B4 1.67x. Peak stable ~5 GB (ctx256). Per-stream tok/s drops (12→2.9 at B8). SATURATES at B≈4 —
+confirms compute-bound (at B=4 the matmuls saturate the GPU; B=8 adds only latency). 
+DECISION: KEEP as a CAPABILITY finding — NOT a batch=1 latency keeper (per-stream latency only
+drops). Value: (1) multi-stream serving ~1.9x throughput within ~5 GB; (2) BEST-OF-N sampling —
+best-of-4 costs ~2x a single stream, not 4x → a QUALITY lever within 16 GB (ties the mission's
+"better within 16 GB" goal). Mechanism is the dequant/compute-bound nature itself. Orthogonal to
+PLD/draft-SD (could combine: batched speculative). Repro: harness/batch_bench.py --batches 1,2,4,8.
+
+## [2026-06-06 ~23:30] e18 quant-FORMAT sweep (mxfp4/nvfp4 vs affine int4) — REVERTED (Phase 4, dir#2)
+Hypothesis: a float-block 4-bit format (MXFP4/NVFP4) dequantizes cheaper than affine int4
+(scale·q+bias) → higher effective tok/s on the compute/dequant-bound M4. Converted Llama-3.2-3B
+from the SAME bf16 source to affine(g64), mxfp4(g32), nvfp4(g16) via mlx_lm.convert --q-mode;
+benchmarked decode (ctx256/gen256, warmup2, 6 runs) + quality vs bf16 (quality.py).
+Result: affine int4 is FASTEST (decode-only affine 29.1 > nvfp4 27.2 > mxfp4 26.6 tok/s; effective
+27.2/25.1/24.9) AND best/tied quality (KL vs bf16: affine 7.9%, nvfp4 8.1%, mxfp4 13.8% worst;
+top-1 agreement ~86/86/82%). Float formats are SLOWER to dequant here and mxfp4 is also worse
+quality. (mxfp4/nvfp4 effective spreads were high from separate loads, but decode-only — cleaner —
+consistently favors affine, whose own spread was 6.5%.) DECISION: REVERT — no format beats affine.
+Mechanism: MLX's affine int4 is the most-optimized path (tuned quad_sum qmv); mxfp4/nvfp4 are newer
+and less optimized, so "fewer bits" (mxfp4 4.25bpw) does NOT mean cheaper dequant in practice. This
++ the earlier "qmv already dequant-optimal" finding CLOSES the dequant-format/kernel lever on this
+stack. Converted models deleted (disk). NOTE: absolute KL ~8-14% is high for 4-bit — my from-scratch
+converts may be more lossy than mlx-community's (possible mixed-precision) builds; not central to the
+format question (apples-to-apples). 8B not convertible in 16GB (loading bf16 OOMs).
+Repro: mlx_lm.convert --hf-path <3B-bf16> --q-bits 4 --q-mode {affine,mxfp4,nvfp4}; results/tmp/e18.log.
+
 ## [2026-06-06 ~23:00] e17 confidence-gated single-pass HYBRID speculator — REVERTED (Phase 4, dir#1)
 Hypothesis: a single decode that uses n-gram drafts (PLD) when a CONFIDENT/long match exists else
 a draft-model proposal would beat per-request routing on BOTH regimes. Built harness/hybrid_bench.py

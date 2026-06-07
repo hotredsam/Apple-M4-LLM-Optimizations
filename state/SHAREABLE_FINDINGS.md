@@ -188,6 +188,23 @@ and results/e15a_*.json.)
 - **Reproduce:** `python harness/sd_bench.py --target mlx-community/Meta-Llama-3.1-8B-Instruct-4bit
   --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2 --pairs 6`.
 
+## Capability findings (Phase 4 — beyond batch=1 latency)
+### e21 — batch>1 throughput headroom (lossless; a THROUGHPUT/quality lever, not a latency win)
+Because decode here is dequant/compute-bound, a batched forward dequantizes the shared weights
+ONCE across B streams, so TOTAL throughput rises until the GPU's compute saturates. Measured
+(harness/batch_bench.py, ctx 256, gen 128, total tok/s vs batch B):
+| B | Llama-3.1-8B total tok/s (×B1) | Qwen3-8B total tok/s (×B1) |
+|---|-------------------------------|----------------------------|
+| 1 | 12.1 (1.00×) | 12.0 (1.00×) |
+| 2 | 17.3 (1.43×) | 18.6 (1.55×) |
+| 4 | **23.2 (1.91×)** | **22.1 (1.85×)** |
+| 8 | 23.0 (1.90×, saturated) | 22.0 (1.83×, saturated) |
+Saturates at B≈4 (compute-bound — B=8 adds only latency, no throughput). Peak mem stable ~5 GB at
+ctx 256 (KV grows with B·ctx; budget it at long ctx). Per-stream latency drops (12→2.9 tok/s at B8).
+USE: (1) multi-stream serving — ~1.9× aggregate throughput within ~5 GB; (2) **best-of-N sampling**
+— best-of-4 costs ~2× a single stream (not 4×), i.e. a cheap QUALITY lever within 16 GB. Orthogonal
+to PLD/draft-SD. Repro: `python harness/batch_bench.py --model <8B> --batches 1,2,4,8`.
+
 ## Negative results (so others don't repeat them)
 - **KV-cache quant (q8) is net-NEGATIVE on the base M4 with mlx-lm 0.31.3 (no fused kernel).**
   Measured (Qwen3-4B-4bit, ctx 8192, gen 256, 6 paired runs): effective tok/s -13.8%
