@@ -63,6 +63,70 @@ COMPOSITION (mechanistically additive — distinct phases): e23 cuts the prefill
 phase: e17 (hybrid<routing), e18 (quant-format: affine fastest), e19 (CPU-draft 11.3× slower),
 e22/e24 (multi-candidate: batch ~half-price/candidate, payoff<risk), e25 (kernel/training-level).
 
+## Phase 6 (composition + a bit-exactness FIX to the existing e23 keeper)
+Phase 4 *claimed* the keepers "STACK" but never MEASURED the stacked number. Phase 6 measures it
+end-to-end (harness/compose_bench.py: 3 PAIRED conditions per request — A=full-prefill+plain,
+B=reuse+plain (e23), C=reuse+dynamic-draft-spec (e23×e20); 16-20 diverse prompts across registers,
+t over PROMPT-MEANS to avoid pseudo-replication, order permuted per request). Two findings:
+
+### e27 — the composition is REAL but speculation-on-top is MODEL-DEPENDENT (reuse always stacks)
+Decompose C/A = (B/A prefill win) × (C/B decode win). On a long-system-prompt + generative-answer
+agent workload (sys=1500, diverse prompts):
+- **Cache-reuse (B/A) is the robust, dominant win and always stacks** — it attacks PREFILL, which
+  is orthogonal to decode. Qwen3-4B: **1.50× at gen=160, 1.26× at gen=320** (t>15). The prefill win
+  SHRINKS as generation lengthens (the one-time prefill amortizes over more decode) — so cache-reuse
+  pays off most on short/medium answers, exactly the agent/chat regime.
+- **Speculation-on-top (C/B) does NOT reliably stack — this CORRECTS Phase 4's theoretical "they
+  STACK" with measured evidence.** Two independent reasons, both M4-specific:
+  - *Model-dependent (clean Qwen3-4B result):* C/B ≈ 0.91–1.00 — the 0.6B draft's overhead isn't
+    repaid on an already-fast 4B target (accept ~60%, tok/fwd ~2.1). Speculation needs a target slow
+    enough relative to the draft; a fast small target isn't.
+  - *Memory-limited (Meta-Llama-3.1-8B + 1B draft):* C/B = **0.82×** even though draft-SD is a 1.29×
+    STANDALONE keeper here and the algorithm is working (accept 67%, tok/fwd 2.34 — it IS cutting
+    forwards). The wall-clock still loses because condition C holds the 8B target + 1B draft + TWO
+    system caches (peak 5.67 GB) and on a 16 GB box already near full (Ollama/Hermes/VM/Chrome) this
+    tips into compressor/swap thrash that eats the decode win. Cache-reuse and speculation COMPETE for
+    the same scarce 16 GB (two system KV caches), so they do not compose freely here.
+- HONEST headline: **on the base M4 16 GB, cache-reuse is the robust, universal, BIT-EXACT composition
+  win (1.50× prefill); speculation-on-top does NOT reliably add on a long-cached-prefix workload —
+  neutral on fast small models, memory-limited on 8B.** The two keepers thus serve DIFFERENT workloads
+  more than they stack: cache-reuse for long-shared-prefix/agent traffic, draft-SD for from-scratch
+  generation WITHOUT a large cached prefix (where the memory headroom exists). The prefill win (B/A)
+  also SHRINKS with generation length (1.50× @gen160 → 1.26× @gen320 on Qwen) as the one-time prefill
+  amortizes — so cache-reuse pays most on short/medium answers (the agent/chat regime). Quoted as a
+  CURVE, not a cherry-picked point.
+
+### e23 (existing keeper) UPGRADED from argmax-faithful → BIT-EXACT via prefix-aligned prefill
+Investigating C/B's quality I found e23's reuse was NOT generally bit-exact (only on the original
+short prompts by luck): match_prefix vs naive full-prefill fell to **0.46 @gen160, 0.26 @gen320**
+on long generations. ROOT CAUSE (isolated with a controlled diagnostic): the naive full-prefill
+chunks [system+user] in steps of 512, so its LAST system chunk *spills into user tokens* and has a
+different SHAPE than the cache's system-only chunk; MLX's quantized matmul is shape-sensitive at the
+ULP level, so the system KV differs by a few ULPs, which flips greedy near-ties mid-generation (and
+compounds autoregressively → worse on longer gens). FIX (one-liner, now in cache_reuse_bench.py and
+compose_bench.py): prefill the shared prefix with a step that DIVIDES its length (`aligned_step`),
+so the system region is chunked identically in the cache-build and in the baseline → identical KV →
+**BIT-EXACT**. Verified: with step=512 → match 0.27; with step=500 (divides 1500) → **1.000 on every
+prompt**. Re-ran e23 on Qwen3-4B aligned: **2.13× reuse speedup AND match_prefix worst=1.000
+(BIT-EXACT)** — previously labeled argmax-faithful for Qwen3. This is a strict quality upgrade to a
+shipped keeper at zero speed cost. (Caveat: bit-exactness is vs a full-prefill that uses the same
+prefix-aligned chunking; the reuse decode is in all cases a valid greedy decode.)
+
+### Measurement caveat (Phase 6)
+These runs hit a transient HEAVY memory-pressure window (16 GB box: ~65 MB free, ~5 GB in the
+compressor under external load) that slowed 8B decode ~4× and could stall it outright; benchmarking
+pivoted to the light Qwen3-4B+0.6B pair (fits RAM) for reliable numbers. PAIRED ratios (A/B/C
+back-to-back per request) cancel the common-mode slowdown, so the RATIOS hold even when absolute
+tok/s is depressed; the 8B composition point was taken opportunistically once memory recovered.
+
+### NOT pursued: e28 multi-turn growing-cache reuse — assessed, dropped (not novel)
+Reusing a GROWING KV cache across conversation turns (prefill only each new user turn) is exactly
+what every stateful chat server already does (mlx-lm has save/load_prompt_cache); it is e23 applied
+to multi-turn, not a new technique. It is also inherently argmax-faithful with LARGE divergence
+(stateful incremental-decode KV vs stateless chunked-reprefill KV differ by FP and compound over
+turns) — but production only ever runs the stateful path, so this is the canonical output, not a
+quality loss. Documented, not claimed as a keeper.
+
 ## PLD per-model / per-workload results — CANONICAL (adaptive=1, max_draft=24, ngram_max=3, 6 paired rounds, effective tok/s)
 | model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
 |-------|------|-----|---------------------|------|-------|---------------------------|

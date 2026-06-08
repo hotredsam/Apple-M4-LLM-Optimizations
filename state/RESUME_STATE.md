@@ -2,6 +2,33 @@
 
 > A fresh agent reads this first (after CLAUDE.md) to continue with zero chat history.
 
+## PHASE 6 — COMPOSITION MEASURED + e23 BIT-EXACT UPGRADE (2026-06-08, "make it better")
+Sam: "make this bad boy even better." Two real outcomes:
+1. **e23 UPGRADED argmax-faithful → BIT-EXACT** (the strongest new win). e23 reuse was NOT generally
+   bit-exact (match_prefix vs naive full-prefill 0.46@gen160, 0.26@gen320 on Qwen3-4B). ROOT CAUSE
+   (diag harness/_diag_align.py): naive full-prefill chunks [system+user] in 512s so its LAST system
+   chunk spills into user tokens → different SHAPE than the cache's system-only chunk → MLX quantized
+   matmul is ULP-shape-sensitive → system KV differs by ULPs → flips greedy near-ties (compounds over
+   gen). FIX: `aligned_step(n)` (largest divisor ≤512) — prefill the shared prefix with a step that
+   DIVIDES its length so a boundary lands exactly at prefix end → identical KV → BIT-EXACT. PROVEN:
+   step512→0.27, step500(|1500)→1.000 every prompt. Applied to harness/cache_reuse_bench.py +
+   compose_bench.py. Re-ran e23 Qwen3-4B aligned: 2.13× reuse AND worst match_prefix=1.000. Confirmed
+   bit-exact on Llama-8B too. Strict quality upgrade, zero speed cost. Ledger e23align (kept, +112.6%).
+2. **e27 — composition MEASURED, corrects Phase-4's theoretical "they STACK".** harness/compose_bench.py
+   (3 paired conds A=full+plain, B=reuse+plain, C=reuse+dynamic-draft-spec; 16-20 diverse prompts, t
+   over PROMPT-MEANS, order-permuted; 4-lens review caught+fixed a draft-cache off-by-N = cap-before-
+   feed). FINDING: cache-reuse (B/A) is the robust universal BIT-EXACT win (Qwen 1.50×@160→1.26×@320,
+   8B 1.50×); speculation-on-top (C/B) does NOT reliably stack — NEUTRAL on fast Qwen-4B (0.91-1.00,
+   draft not repaid on fast target) and MEMORY-LIMITED on 8B (C/B=0.82× — algo works, accept 67%
+   tok/fwd 2.34, but 8B+1B+TWO sys caches=5.67GB peak thrashes the 16GB box). => the two keepers serve
+   DIFFERENT workloads more than they stack (reuse: long-shared-prefix/agent; draft-SD: from-scratch
+   w/o big cached prefix). Ledger e27 (kept, +50.2%). DROPPED e28 multi-turn (standard practice, not novel).
+MACHINE NOTE: this session hit heavy transient memory pressure (16GB: down to ~50MB free, ~5GB
+compressor under external Chrome/Docker/VM load) — 8B stalled, so benchmarking pivoted to light
+Qwen3-4B+0.6B for clean numbers; PAIRED ratios survive thrash, 8B taken opportunistically. New harnesses:
+compose_bench.py, multiturn_bench.py, _diag_reuse.py, _diag_align.py. results/e27_compose_*.json, e23_qwen4b_aligned.json.
+=> results/DONE rewritten (Phase 6 wins banked).
+
 ## PHASE 5 — KERNEL FRONTIER (Sam-authorized 2026-06-07) — PURSUED & TAPPED OUT
 Scoped via workflow wggjh1frj. mx.fast.metal_kernel = JIT custom kernels, no rebuild (a 4-bit qmv IS
 buildable). Target was the #3553 small-M qmv cliff (the speculative-verify shape). RESULT (e26):

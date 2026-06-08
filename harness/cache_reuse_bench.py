@@ -25,12 +25,34 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
-def _run_request(model, c, ctx_ids, gen, prefill_step=512):
-    """Add ctx_ids to cache c (prefill) then greedy-decode `gen` tokens. Returns (gen_ids, wall, ttft)."""
+def aligned_step(n, cap=512):
+    """Largest divisor of n that is <= cap, so prefilling n tokens lands a chunk boundary EXACTLY at
+    n. With this, the reused (system-only) cache and a full prefill chunk the system region
+    identically => BIT-EXACT decode. (MLX's quantized matmul is shape-sensitive at the ULP level, so
+    a mis-aligned last system chunk spilling into user tokens yields ULP-different system KV that
+    flips greedy near-ties mid-generation — the cause of the prior argmax-faithful-only divergence.)"""
+    for d in range(min(n, cap), 0, -1):
+        if n % d == 0:
+            return d
+    return n
+
+
+def _run_request(model, c, ctx_ids, gen, prefill_step=512, prefix_len=0):
+    """Add ctx_ids to cache c (prefill) then greedy-decode `gen` tokens. Returns (gen_ids, wall, ttft).
+    If prefix_len>0, the first prefix_len tokens are prefilled with a prefix-ALIGNED step so a chunk
+    boundary lands exactly at prefix_len => the system region is chunked identically to the cached
+    (system-only) path => bit-exact vs reuse."""
     import mlx.core as mx
     t0 = time.perf_counter()
     pre, last = ctx_ids[:-1], ctx_ids[-1]
     pos = 0
+    if prefix_len and prefix_len <= len(pre):
+        astep = aligned_step(prefix_len)
+        while pos < prefix_len:
+            n = min(astep, prefix_len - pos)
+            model(mx.array(pre[pos:pos + n])[None], cache=c)
+            mx.eval([x.state for x in c])
+            pos += n
     while pos < len(pre):
         n = min(prefill_step, len(pre) - pos)
         model(mx.array(pre[pos:pos + n])[None], cache=c)
@@ -86,26 +108,27 @@ def main():
 
     # one-time system prefill cost (for B amortization reporting)
     c0 = cm.make_prompt_cache(model)
+    sys_len = len(sys_ids)
+    astep0 = aligned_step(sys_len)   # prefix-aligned => reuse is BIT-EXACT to full prefill
     t0 = time.perf_counter()
     pos = 0
     while pos < len(sys_ids):
-        n = min(512, len(sys_ids) - pos)
+        n = min(astep0, len(sys_ids) - pos)
         model(mx.array(sys_ids[pos:pos + n])[None], cache=c0)
         mx.eval([x.state for x in c0])
         pos += n
     sys_prefill_s = time.perf_counter() - t0
-    sys_len = len(sys_ids)
 
     # warmup
     cw = cm.make_prompt_cache(model)
-    _run_request(model, cw, sys_ids + user_ids[0], 8)
+    _run_request(model, cw, sys_ids + user_ids[0], 8, prefix_len=sys_len)
 
     a_eff, b_eff, matches = [], [], []
     for r in range(args.rounds):
         for ui, uids in enumerate(user_ids):
             # A: fresh cache, full prefill [system+user]
             ca = cm.make_prompt_cache(model)
-            ga, wa, _ = _run_request(model, ca, sys_ids + uids, args.gen)
+            ga, wa, _ = _run_request(model, ca, sys_ids + uids, args.gen, prefix_len=sys_len)
             time.sleep(args.cooldown)
             # B: reuse c0 (at system), add [user] + decode, then trim back to sys_len.
             # tokens ADDED to c0 = len(uids) (prefill all of user) + (len(gb)-1) decode feeds

@@ -266,3 +266,54 @@ at long ctx, speculative decoding) that clear the floor. We will NOT kill Ollama
 user's Honcho memory layer) — documented as a recommended manual step instead.
 Repro: `python harness/ab_bench.py --model <3B path> --context 2048 --gen 256 --pairs 8 --warmup 2`
 with A==B (all kv flags None). Output: results/tmp/null_3b.json.
+
+## [2026-06-08] e27 — MEASURE the composition (cache-reuse × speculation), end-to-end
+Hypothesis: Phase 4 asserted the keepers "STACK" but never measured it; e23 (prefill) and
+draft-SD+e20 (decode) attack orthogonal phases, so on a long-system + generative-answer agent
+workload they should compound (~2.5× × ~1.3× ≈ 3×).
+What changed: built harness/compose_bench.py — 3 PAIRED conditions per request (A=full-prefill+plain,
+B=reuse+plain=e23, C=reuse+dynamic-draft-spec=e23×e20), 16-20 DIVERSE prompts across registers, t
+over PROMPT-MEANS (anti-pseudo-replication), A/B/C order permuted per request. Adversarially reviewed
+by a 4-lens workflow BEFORE any GPU time — caught a BLOCKER: the draft cache was advanced by the
+PRE-cap proposal length but reconciled with the POST-cap len(dtoks) (the e23-class off-by-N, on the
+draft cache); fixed by capping draft length BEFORE feeding (cap-before-feed) + trim-by-actual-offset
+guard. Empirically validated (offset asserts pass every request; B bit-exact, C argmax-faithful).
+Result (Qwen3-4B + 0.6B, sys=1500, CLEAN run): B/A=1.50× @gen160, 1.26× @gen320 (prefill win, t>15);
+C/B≈0.91–1.00 (speculation NEUTRAL — the 0.6B draft isn't repaid on a fast 4B target, accept ~60%).
+Llama-3.1-8B + 1B (draft-SD is a 1.29× STANDALONE keeper here): B/A=1.50× and match_prefix worst=1.000
+(BIT-EXACT), but C/B=**0.82×** — speculation LOSES on top of reuse even though the algorithm works
+(accept 67%, tok/fwd 2.34, i.e. it IS cutting forwards). Cause: condition C holds 8B+1B draft+TWO
+system caches (peak 5.67 GB) on a 16 GB box near-full → compressor/swap thrash eats the decode win.
+Limiter: cache-reuse (prefill) and speculation (decode) are phase-orthogonal in COMPUTE but COMPETE for
+the same scarce 16 GB (two system KV caches + draft model) → they don't compose freely on this box.
+Decision & why: this CORRECTS Phase 4's theoretical "they STACK". Measured: cache-reuse is the robust,
+universal, BIT-EXACT win (1.50× prefill); speculation-on-top does NOT reliably add on a long-cached-
+prefix workload — model-dependent (neutral on fast small targets) AND memory-limited on 8B. The two
+keepers serve DIFFERENT workloads (cache-reuse for long-shared-prefix/agent; draft-SD for from-scratch
+generation without a big cached prefix) more than they stack. e27 is a MEASUREMENT/decomposition; the
+underlying keepers e23/e20/draft-SD are unchanged. Quote B/A and C/A as a CURVE over gen, not a point.
+Repro: python harness/compose_bench.py --target <8B> --draft <1B> --sys-tokens 1500 --gen 160 --prompts-limit 16 --rounds 2
+
+## [2026-06-08] e23 UPGRADE — argmax-faithful → BIT-EXACT via prefix-aligned prefill (quality win)
+Hypothesis: while checking e27's quality I found e23 reuse was NOT generally bit-exact (match_prefix
+vs naive full-prefill = 0.46 @gen160, 0.26 @gen320 on Qwen3-4B). Suspected the prefill chunk SHAPE.
+Diagnostic (harness/_diag_align.py): naive full-prefill chunks [system+user] in 512s, so its last
+system chunk spills into user tokens (shape 485/512) vs the cache's system-only chunk (476) — MLX's
+quantized matmul is shape-sensitive at the ULP level → system KV differs by ULPs → flips greedy
+near-ties mid-gen (compounds → worse on long gen). PROOF: step=512 → match 0.27; step=500 (divides
+sys_len 1500) → 1.000 on every prompt.
+What changed: added `aligned_step(n)` (largest divisor ≤512) to cache_reuse_bench.py + compose_bench.py;
+prefill the shared prefix with it (boundary lands exactly at prefix length) in BOTH the cache build and
+the baseline A → system region chunked identically → identical KV.
+Result: re-ran e23 Qwen3-4B aligned = 2.13× reuse speedup AND match_prefix worst=1.000 (BIT-EXACT),
+previously labeled argmax-faithful for Qwen3. Strict quality upgrade to a shipped keeper, zero speed cost.
+Decision & why: KEEP. e23 is now bit-exact (vs a prefix-aligned full-prefill); the reuse decode was
+always a valid greedy decode, this makes it provably identical. Caveat documented in findings.
+Repro: python harness/_diag_align.py <Qwen3-4B path>   (compare step=512 vs step=500)
+
+## [2026-06-08] e28 multi-turn growing-cache reuse — ASSESSED, DROPPED (not novel)
+Reusing a GROWING KV cache across turns is standard stateful-chat practice (mlx-lm save/load_prompt_cache),
+i.e. e23 applied to multi-turn — not a new technique. Also inherently argmax-faithful with LARGE
+divergence (stateful incremental-decode KV vs stateless chunked-reprefill KV; turn0 mfp 0.44, worse
+later) though production only runs the stateful path (so it's the canonical output, not a quality loss).
+Decision: document, do not claim as a keeper. harness/multiturn_bench.py kept for reference.
