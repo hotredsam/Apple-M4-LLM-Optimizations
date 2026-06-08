@@ -270,6 +270,20 @@ to PLD/draft-SD. Repro: `python harness/batch_bench.py --model <8B> --batches 1,
   stability on this swap-saturated box (3B@2048 spread 8.6% -> 16.7%): evicting other apps
   causes churn. mlx-lm already sets the right wired limit during generation anyway.
 
+## Kernel frontier — PURSUED (Phase 5, Sam-authorized) and TAPPED OUT
+mx.fast.metal_kernel makes custom JIT Metal kernels reachable with NO from-source rebuild (a 4-bit
+qmv IS buildable — quantized weights are 3 ordinary arrays). We pursued the one candidate with
+apparent headroom: the #3553 small-M qmv "cliff" (the speculative-verify shape). RESULT: the cliff
+is a MEASUREMENT ARTIFACT. Rigorous paired microbench (best-of-5, 200 iters, 20 warmup) shows the
+quantized matvec is FLAT for M=1..4 (1.0-1.27× M=1) on both MLP shapes, and per-row cost DROPS with
+M — MLX's small-M qmv already amortizes the dequant; there is no waste to recover. (A single-shot
+check and the scoping agents had reported M=3 ~1.6-3.4×; rigorous re-measure flattened it — a clean
+lesson that the cliff was noise.) With M=1 qmv already dequant-optimal, a from-scratch JIT qmv 1.56×
+slower (only ties native by copying MLX verbatim), and MLX already fusing qmv/norm/rope+async_eval,
+the kernel frontier for decode SPEED is tapped out on this stack. The proven frontier remains
+PASS-REDUCTION (PLD, draft-SD, prompt-cache reuse). [Methodology note: this is why every claim here
+uses best-of-N + warmup + paired A/B — single-shot kernel timings on this loaded box lie.]
+
 ## Future work (concrete, prioritized — informed by a source/kernel recon, NOT yet attempted)
 The base M4 at 4-bit is dequant/compute-bound, so kernel-level work is the path to a *universal*
 (workload-independent) speedup. Kernel work needs a from-source MLX build (the pip wheel ships

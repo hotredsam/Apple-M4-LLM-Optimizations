@@ -2,13 +2,16 @@
 
 > A fresh agent reads this first (after CLAUDE.md) to continue with zero chat history.
 
-## PHASE 5 — KERNEL FRONTIER (Sam-authorized 2026-06-07; results/DONE cleared)
-Sam explicitly authorized the kernel frontier. mx.fast.metal_kernel IS available (JIT custom Metal
-kernels, NO from-source rebuild) = the preferred low-risk path; from-source MLX build is the heavy
-fallback. Scoping via workflow wggjh1frj (metal_kernel API / qmv headroom / build feasibility /
-opportunity-id → plan). Prior recon says qmv already dequant-optimal + fused-KV memory-not-speed on
-GQA, so the likely honest outcome is "custom kernel loses to MLX's tuned ones" — but pursue + get the
-definitive answer. Next: run the workflow's recommended kernel experiment, measure honestly, log.
+## PHASE 5 — KERNEL FRONTIER (Sam-authorized 2026-06-07) — PURSUED & TAPPED OUT
+Scoped via workflow wggjh1frj. mx.fast.metal_kernel = JIT custom kernels, no rebuild (a 4-bit qmv IS
+buildable). Target was the #3553 small-M qmv cliff (the speculative-verify shape). RESULT (e26):
+the cliff is a MEASUREMENT ARTIFACT — rigorous best-of-5/200-iter/20-warmup shows qmv FLAT for M=1..4
+(1.0-1.27x M1) on both MLP shapes; per-row cost DROPS with M (MLX already amortizes small-M dequant).
+M=1 qmv dequant-optimal; from-scratch JIT qmv 1.56x slower (ties only by copying MLX verbatim); MLX
+already fuses qmv/norm/rope+async_eval. => KERNEL FRONTIER TAPPED OUT (decode SPEED). Did NOT build a
+kernel to fix a non-existent cliff. from-source build NO-GO (mem). Skeptic discipline paid off: ~10min
+re-measure killed the premise, saved ~1 day. Proven frontier = pass-reduction (PLD/draft-SD/cache-reuse).
+=> results/DONE re-written (kernel frontier, the last open direction, now closed with evidence).
 
 ## PHASE 4 — NOVEL EXPLORATION (NEW mission, started 2026-06-06; DONE bar reset; see autoresume/session_prompt.md)
 Higher bar: NOVEL wins only; hard fences on settled dead-ends. Progress this run:

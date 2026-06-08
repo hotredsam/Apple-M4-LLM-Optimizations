@@ -10,6 +10,27 @@
 > Decision & why: …
 > Repro: <commands / patch ref>
 
+## [2026-06-07 ~23:30] e26 KERNEL FRONTIER (custom Metal qmv) — TAPPED OUT (Phase 5, Sam-authorized)
+Sam authorized the kernel frontier + clearing DONE. Scoped via workflow wggjh1frj (4 agents): key
+enabler mx.fast.metal_kernel = JIT custom Metal kernels, NO from-source rebuild (proven it can do a
+4-bit qmv: quantized weights are 3 ordinary arrays). Plan: a custom "qmv_smallM" kernel to fix the
+#3553 small-M cliff (the agents + my first check measured M=3 ~1.6-3.4x of M1 = the speculative-verify
+shape). BUT skeptic discipline killed the premise: RIGOROUS re-measure (best-of-5, 200 iters, 20
+warmup, paired) shows the M=3 "cliff" is a MEASUREMENT ARTIFACT — M=1..4 are FLAT (1.0-1.27x M1) on
+both 5120x13824 and 4096x4096, and per-row cost DROPS with M (M8 1.09us/row vs M1 4.56) => MLX's
+small-M qmv ALREADY amortizes the dequant; there is NO 're-dequant M times' waste to recover. (My
+first single-shot M3=21.8us/3.4x was noise; the scoping agents under-measured too.) Only an off-path
+M=5 spike remains (pad-to-6 avoids it; marginal, not on the draft-SD M=2-3 default path).
+Combined with the established facts (M=1 qmv is dequant-optimal per source; a from-scratch JIT qmv is
+1.56x SLOWER and only ties native by pasting MLX's qmv_fast verbatim; MLX already fuses qmv/norm/rope
++ async_eval so the fusion angle is low-payoff; from-source build NO-GO on a 16GB swap-saturated box):
+DECISION: the KERNEL FRONTIER IS TAPPED OUT. Did NOT build the custom kernel — it would "fix" a cliff
+that rigorous measurement shows doesn't exist, and "can't beat native qmv" is already established.
+This is the skeptic discipline paying off: the experiment's entire premise was an artifact; verifying
+it cost ~10 min and saved ~1 day of building a kernel for a non-problem. The proven frontier on this
+machine remains PASS-REDUCTION (PLD/draft-SD/prompt-cache-reuse), not kernels.
+Repro: rigorous mx.quantized_matmul M=1..8 microbench (best-of-5/200it); mx.fast.metal_kernel POC in /tmp.
+
 ## [2026-06-07 ~01:35] e24 batched multi-candidate speculation — ASSESSED, NOT pursued (Phase 4b cross-product)
 Premise: e21's batched forward is "~free", so verify K draft candidates for ~the cost of 1, accept
 best → higher acceptance. REASSESSED against e21's ACTUAL numbers: batch is ~half-price-per-candidate,
