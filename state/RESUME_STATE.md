@@ -2,6 +2,14 @@
 
 > A fresh agent reads this first (after CLAUDE.md) to continue with zero chat history.
 
+## PHASE 5 — KERNEL FRONTIER (Sam-authorized 2026-06-07; results/DONE cleared)
+Sam explicitly authorized the kernel frontier. mx.fast.metal_kernel IS available (JIT custom Metal
+kernels, NO from-source rebuild) = the preferred low-risk path; from-source MLX build is the heavy
+fallback. Scoping via workflow wggjh1frj (metal_kernel API / qmv headroom / build feasibility /
+opportunity-id → plan). Prior recon says qmv already dequant-optimal + fused-KV memory-not-speed on
+GQA, so the likely honest outcome is "custom kernel loses to MLX's tuned ones" — but pursue + get the
+definitive answer. Next: run the workflow's recommended kernel experiment, measure honestly, log.
+
 ## PHASE 4 — NOVEL EXPLORATION (NEW mission, started 2026-06-06; DONE bar reset; see autoresume/session_prompt.md)
 Higher bar: NOVEL wins only; hard fences on settled dead-ends. Progress this run:
 - e23 prompt-cache REUSE (Phase 4b own-hyp): KEPT — STRONGEST. ~2.5x per-request effective on the
