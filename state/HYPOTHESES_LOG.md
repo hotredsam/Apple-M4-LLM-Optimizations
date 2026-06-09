@@ -88,3 +88,38 @@ and refine the recipe (ngram_min=2 for paraphrase-prone/RAG, =1 for verbatim-cop
 AND ngram2 in one job (same load window) sidesteps H1's cross-run caveat.
 
 **Run:** pld_bench Qwen3-4B doc, gen=200 rounds=3, ngram_min ∈ {1,2} same-window (light; mem tight).
+
+**RESULT H9 (ran 01:38, standalone PLD doc-edit Qwen3-4B, same-window ngram1 vs ngram2):**
+ngram_min=1: PLD 1.89× (t=6.1), accept 100%, **tok/fwd=10.53**. ngram_min=2: PLD 1.85× (t=12.8),
+accept 100%, **tok/fwd=10.53 (IDENTICAL)**. => ngram_min=2 is NEUTRAL on high-accept/verbatim-copy
+(the 1.89 vs 1.85 is timing noise; identical tok/fwd proves the drafts are unchanged). Mechanism:
+on dense copy the trailing n-gram always finds a long unambiguous match, so the 1-vs-2 minimum picks
+the same point — the spurious-1-gram problem only bites in the SPARSE-copy regime (H1).
+CONCLUSION (combine H1+H9): **ngram_min=2 is a strictly-better-or-equal GLOBAL PLD default** — helps
+paraphrase/RAG (H1: C/B 1.14→1.42), harmless on verbatim-copy (H9: identical). Formalize at next fire:
+update SHAREABLE_FINDINGS PLD recipe (ngram_min=2 default) + best_stack. results/h9_doc_ngram{1,2}.json.
+
+---
+
+## Iteration 3 — 2026-06-09 02:40 AKDT
+**Reviewed H9 (above): FORMALIZED** ngram_min=2 as the global PLD default (best_stack params + SHAREABLE_
+FINDINGS "Loop refinement"). Settled the sparse (helps) and dense (neutral) ends of the copy spectrum.
+Open: the MIDDLE — realistic RAG-quote (longdoc), medium-copy, where standalone PLD is only ~1.12-1.27×.
+
+**Hypotheses (7):**
+- H16. ngram_min {1,2} on longdoc (RAG-quote, MEDIUM-copy) Qwen3-4B, same-window → does ngram_min=2 lift
+  the realistic RAG case too? Completes sparse→medium→dense validation of the new default. Cheap. **[CHOSEN]**
+- H11. max_draft 48 vs 24 (ngram_min=2) on reused-doc → longer drafts on sparse copy (likely neutral —
+  model diverges). Cheap.
+- H12. ngram_max 4/5 (ngram_min=2) → longer match context, more confident drafts. Cheap.
+- H13. adaptive PLD (--adaptive 1) on reused-doc → guarantee no-downside floor. Cheap (robustness, not speed).
+- H15. ngram_min=2 on standalone code-edit → second dense-copy generalization point. Cheap.
+- H17. ngram_min=2 on essay (open-ended, PLD-neutral) → does it raise the PLD floor (fewer spurious
+  verifies)? Cheap.
+- H14. ngram_min=2 on 8B reused-doc → MEMORY-GATED (free pages ~5k now; defer to a >150k free window).
+
+**Choice & why:** H16 — completes the copy-spectrum validation (sparse✓ medium? dense✓) of the ngram_min=2
+default on the realistic RAG-quote workload, the case operators care most about. Cheap, same-window, high
+decision value. (8B confirmation H14 deferred — memory too tight for a clean 8B run right now.)
+
+**Run:** pld_bench Qwen3-4B longdoc, gen=200 rounds=3, ngram_min ∈ {1,2} same-window.

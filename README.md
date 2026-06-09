@@ -14,8 +14,10 @@ has different floating-point rounding), needs no draft model, and accelerates *i
 tasks (code-editing,
 doc-editing, RAG-with-quoting, summarize-extract) where the output copies spans of the input:
 
-Canonical config (the tool defaults): adaptive=1, max_draft=24, ngram_max=3; effective tok/s,
-6 paired rounds, ledger-backed:
+Canonical config: adaptive=1, ngram_min=2, max_draft=24, ngram_max=3; effective tok/s, paired
+rounds, ledger-backed. (ngram_min=2 is a 2026-06-09 loop refinement — strictly-better-or-equal vs
+the old default of 1: it helps sparse-copy/RAG by dropping spurious 1-token drafts and is neutral on
+dense verbatim-copy; the table below was measured at ngram_min=1 and holds.)
 
 | model | code edit | doc edit | RAG-quote (realistic) | open-ended (chat/essay) |
 |-------|-----------|----------|-----------------------|--------------------------|

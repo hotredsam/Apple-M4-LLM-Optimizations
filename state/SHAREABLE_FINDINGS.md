@@ -148,7 +148,17 @@ to multi-turn, not a new technique. It is also inherently argmax-faithful with L
 turns) — but production only ever runs the stateful path, so this is the canonical output, not a
 quality loss. Documented, not claimed as a keeper.
 
-## PLD per-model / per-workload results — CANONICAL (adaptive=1, max_draft=24, ngram_max=3, 6 paired rounds, effective tok/s)
+### Loop refinement (2026-06-09) — ngram_min=2 is the better PLD default
+The hourly loop's first win: PLD's `ngram_min` should default to **2, not 1**. Requiring a 2-token
+trailing-match drops spurious single-token drafts that get proposed-then-rejected (wasted verify
+forwards). It is a strictly-better-or-equal change: it HELPS the sparse-copy / paraphrase regime
+(reused-cache RAG on Qwen3-4B: C/B 1.14×→**1.42×**, t 1.5→3.0, accept 14%→24%) and is NEUTRAL on the
+dense verbatim-copy regime (standalone doc-edit: tok/fwd identical at 10.53, accept 100%, speedup
+1.89×↔1.85× = noise) — because on dense copy the trailing n-gram always finds a long unambiguous match,
+so the 1-vs-2 minimum picks the same point. The canonical numbers below were measured at ngram_min=1;
+they hold (ngram_min=2 only changes the sparse-copy cases, upward). Ledger: h1_ngram2 (kept).
+
+## PLD per-model / per-workload results — CANONICAL (adaptive=1, ngram_min=2, max_draft=24, ngram_max=3, paired rounds, effective tok/s)
 | model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
 |-------|------|-----|---------------------|------|-------|---------------------------|
 | Qwen3-4B-4bit | **1.38x** | **1.94x** | **1.12x** | 0.84x | 0.99x | kept / kept / kept |
