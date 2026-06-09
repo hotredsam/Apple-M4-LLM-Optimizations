@@ -376,3 +376,8 @@ gone) — so a future doc-length scaling test can actually reach 3000+ when memo
 **Backlog (unchanged):** H14 [gated, headline], H20 [gated], H26 gen-scaling (low marginal value),
 proper doc-scaling to 3000+ (now unblocked by the fix). Next fires: HOLD unless memory frees (>150k) → then
 8B/batch; or a genuinely-new lever appears.
+
+## Iteration 12 — 2026-06-09 12:07 AKDT — HOLD
+Memory tight (4890 free pages, ~76MB → 8B/batch gated). Cheap levers mined, composition surface
+characterized. No genuinely-new high-value light test available → HOLD (no GPU run), conserve for a
+free-memory window. Banked wins stand; nothing to add.
