@@ -54,3 +54,37 @@ is the fallback to at least guarantee no downside.
 hourly fire once the GPU is free (one job at a time). Command:
 `python harness/reuse_pld_bench.py --model <Qwen3-4B> --doc-tokens 1500 --gen 128 --rounds 2 --ngram-min 2`
 (paired vs ngram-min 1 baseline = the e29_reuse_pld_qwen4b.json already on disk).
+
+**RESULT H1 (ran 00:34, Qwen3-4B reused-doc, gen=128, rounds=2):** ngram_min=2 vs e29's ngram_min=1:
+C/B **1.14×→1.42×** (t=1.5→**3.0**, clears the 2.5 bar), accept-rate **14%→24%**, C/A 1.75×→**2.19×**,
+B/A=1.54× (bit-exact). WORKED — requiring a 2-token match drops spurious single-token matches that
+wasted verify forwards. => KEEPER candidate: ngram_min=2 is the better PLD default for reused-cache
+RAG on paraphrase-prone models (Qwen). Formalize (ledger + findings) at next fire. results/h1_pld_ngram2.json.
+
+---
+
+## Iteration 2 — 2026-06-09 01:36 AKDT
+**Reviewed H1 (KEPT, ledger h1_ngram2):** ngram_min=2 lifts reused-cache PLD on paraphrase-prone Qwen
+from C/B=1.14×(t=1.5) → 1.42×(t=3.0), accept 14%→24%. Confirmed: filtering spurious 1-gram drafts helps
+the LOW-accept regime. Open question: does it generalize to the HIGH-accept standalone PLD workloads
+(doc/code-edit, already 1.45-2.94×), or does requiring a 2-token match HURT there by missing valid
+1-token continuations? That decides whether ngram_min=2 is a global PLD default or regime-specific.
+
+**Hypotheses (7):**
+- H9. ngram_min=2 on STANDALONE PLD doc-edit (high-accept, Qwen3-4B, canonical 1.94× at ngram_min=1):
+  generalizes (→global default) or hurts (→regime-specific)? Run ngram1 vs ngram2 SAME-WINDOW for a
+  clean comparison. Expect: could go either way — high decision value. Cheap. **[CHOSEN]**
+- H10. ngram_min=3 on reused-doc Qwen → extend the curve, confirm 2 is the optimum. Cheap.
+- H11. max_draft 48 vs 24 (ngram_min=2) on reused-doc → longer copy runs per verify. Cheap.
+- H12. ngram_max 4/5 (ngram_min=2) → longer match context, more confident drafts. Cheap.
+- H13. adaptive PLD (--adaptive 1) on reused-doc → guarantee no downside when copy is low. Cheap.
+- H14. ngram_min=2 on 8B reused-doc → does it lift 8B's 2.35× further or is 8B saturated? MEMORY-GATED
+  (defer to a free window; ~64MB free now).
+- H15. ngram_min=2 on standalone code-edit (1.45× case) → second high-accept generalization point.
+
+**Choice & why:** H9 — highest value × cheap. If ngram_min=2 also helps high-accept doc-edit, it becomes
+the global PLD default and lifts the headline numbers; if it hurts, we learn it's a low-copy-regime knob
+and refine the recipe (ngram_min=2 for paraphrase-prone/RAG, =1 for verbatim-copy edit). Running ngram1
+AND ngram2 in one job (same load window) sidesteps H1's cross-run caveat.
+
+**Run:** pld_bench Qwen3-4B doc, gen=200 rounds=3, ngram_min ∈ {1,2} same-window (light; mem tight).
