@@ -230,3 +230,38 @@ RAG (e29), where PLD has real headroom (accept ~24%) and the big effect clears t
 it clears the noise floor (unlike the draft-SD small deltas), cheap, light for the tight-memory window.
 
 **Run:** reuse_pld_bench Qwen3-4B reused-doc, ngram_min=2, ngram_max ∈ {2,3,4}, gen=128 rounds=1, same-window.
+
+**RESULT H12 (ran 05:49, ngram_max {2,3,4} on sparse reused-doc Qwen3-4B, ngram_min=2, rounds=1):**
+C/B = 1.48× / 1.46× / 1.28× for ngram_max 2/3/4. SKEPTIC CATCH (4th artifact): tok/fwd IDENTICAL (2.04)
+and accept IDENTICAL (24%) across all three → PLD drafting UNCHANGED by ngram_max → the C/B spread is
+rounds=1 timing noise (B-baseline drift), NOT a real effect. Mechanism: on sparse copy the 2-gram match
+dominates; longer n-grams rarely match so ngram_max≥3 falls through to the same 2-gram point. => ngram_max
+NEUTRAL (≥2); default 3 fine. NO keeper change. PLD param space now FULLY MINED: ngram_min=2 (one real
+win, sparse-copy), ngram_max neutral, max_draft expected neutral (runs ~2-10 < 24 cap).
+=> NEXT FIRE: PLD tuning exhausted + 3 consecutive neutrals (H16/H17/H12). Do a CONSOLIDATION iteration
+(summarize loop findings into SHAREABLE_FINDINGS) unless memory has freed (>150k pages) — in which case
+do the high-value 8B confirmation (H14) first. results/h12_ngrammax{2,3,4}.json.
+
+---
+
+## Iteration 7 — 2026-06-09 06:52 AKDT
+**Reviewed H12 (above): NEUTRAL** (ngram_max unchanged the mechanism — tok/fwd 2.04 identical; PLD param
+space fully mined). 3 consecutive neutrals (H16/H17/H12). 8B still memory-gated (~75MB free, Ollama active).
+Rather than a premature consolidation (the one win, ngram_min=2, is already in SHAREABLE_FINDINGS) or another
+Qwen neutral, test GENERALIZATION of the real win to a DIFFERENT model family — light enough for tight memory.
+
+**Hypotheses (6):**
+- H21. ngram_min {1,2} on Llama-3.2-3B reused-doc (sparse-copy RAG), same-window, rounds=2 → does the
+  ngram_min=2 win generalize to the Llama family? Or does Llama copy densely (like Llama-8B, accept 33%) →
+  neutral? Either way informative; light (3B ~1.8GB fits under pressure), big-effect (reused-cache). **[CHOSEN]**
+- H14. ngram tuning on 8B reused-doc → headline model, MEMORY-GATED (>150k free; ~5k now). Do first if mem frees.
+- H20. batched RAG e21×e29 → memory-heavy, free-window only.
+- H19. draft-SD Qwen code ≥6 pairs → resolve nd above noise.
+- H11. max_draft 48 reused-doc → expected neutral (runs < cap).
+- H22. CONSOLIDATION (near day 7): write a clean loop-summary to SHAREABLE_FINDINGS. Defer.
+
+**Choice & why:** H21 — tests whether the loop's ONE real win generalizes across model families (Qwen→Llama),
+which determines how broadly to recommend ngram_min=2. New information (not a retread), light, big-effect,
+clears noise. (8B/batch still gated on memory.)
+
+**Run:** reuse_pld_bench Llama-3.2-3B-Instruct-4bit reused-doc, gen=128 rounds=2, ngram_min ∈ {1,2} same-window.
