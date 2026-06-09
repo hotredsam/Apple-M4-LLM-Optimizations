@@ -192,3 +192,41 @@ sidesteps the noise trap by reading the MECHANISM (tok/fwd) where the effective 
 Cheap, light for the tight-memory window.
 
 **Run:** pld_bench Qwen3-4B essay, adaptive=0, gen=200 rounds=4, ngram_min ∈ {1,2} same-window.
+
+**RESULT H17 (ran 04:46, non-adaptive PLD essay Qwen3-4B, same-window ngram1 vs ngram2):**
+ngram1: 1.91× (decode-only 70.05). ngram2: 1.90× (decode-only 69.92). NEUTRAL (decode-only identical).
+SKEPTIC CATCH: PLD=1.91× on "essay" is implausible for open-ended text (canonical was ~0.99×) — it means
+Qwen3-4B's essay generation DEGENERATES INTO REPETITION (decode-only 19→70 = PLD copying the loop; argmax-
+faithful so plain greedy loops identically — the OUTPUT is repetitive, PLD just speeds up the same looping).
+=> the "essay" workload is NOT a low-copy test here; it's effectively dense-copy. So I could NOT test the
+intended low-copy "ngram_min=2 cuts spurious verifies" mechanism — no genuinely low-copy case materialized
+among the harness workloads (they're copy-heavy or the small model loops). ngram_min=2 confirmed NEUTRAL on
+yet another (unexpectedly dense) workload. Recipe stands (ngram_min=2 safe everywhere TESTED; a true low-copy
+stress test remains unfound). No ledger change. results/h17_essay_ngram{1,2}.json.
+
+---
+
+## Iteration 6 — 2026-06-09 05:49 AKDT
+**Reviewed H17 (above): NEUTRAL** (ngram_min=2 decode-only identical to ngram1; the "essay" turned out
+repetition-dense, not low-copy, so the low-copy stress test remains unfound). ngram_MIN fully mined.
+Pivot to the OTHER PLD knob on the valuable big-effect workload: ngram_MAX on the sparse reused-cache
+RAG (e29), where PLD has real headroom (accept ~24%) and the big effect clears the noise floor.
+
+**Hypotheses (6):**
+- H12. ngram_max ∈ {2,3,4} on sparse reused-doc (Qwen3-4B, ngram_min=2), same-window, read accept+tok/fwd.
+  Lower max → shorter required match → matches more often (more drafts, maybe more rejects); higher max →
+  longer/more-confident matches (rarer). Sweet spot on sparse copy? Expect small but on the keeper workload.
+  Big-effect (clears noise). Cheap. **[CHOSEN]**
+- H13. adaptive PLD ported into reuse_pld_bench → no-downside floor. LOWER value than thought: the downside
+  only occurs for diverse non-repetitive output, which small models rarely produce (they copy or loop, both
+  PLD-favorable per H17). Deprioritize.
+- H14. ngram_min/ngram_max on 8B reused-doc → headline model, big-effect, but MEMORY-GATED (>150k free; ~4k now).
+- H20. batched RAG: e21(batch) × e29(reused-cache) — serve N queries vs ONE cached doc, batched (~1.9x
+  throughput). NOVEL + big-effect BUT memory-heavy (B× KV) → risky under tight memory; defer to free window.
+- H19. draft-SD Qwen code ≥6 pairs (resolve nd above noise). Cheap-ish.
+- H11. max_draft 48 on reused-doc → likely neutral (copy runs ~10 < 24 cap).
+
+**Choice & why:** H12 — tunes the e29 keeper's remaining knob on its own (valuable) workload, big-effect so
+it clears the noise floor (unlike the draft-SD small deltas), cheap, light for the tight-memory window.
+
+**Run:** reuse_pld_bench Qwen3-4B reused-doc, ngram_min=2, ngram_max ∈ {2,3,4}, gen=128 rounds=1, same-window.
