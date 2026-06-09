@@ -315,3 +315,37 @@ Smoke (doc=400) PASSED (B bit-exact, C argmax-faithful, no crash) and hinted acc
 with a genuinely different copy profile than prose-quoting. New info, light, big-effect prefill component.
 
 **Run:** reuse_pld_bench Qwen3-4B --doc-kind code, doc=1500 gen=128 rounds=2 ngram_min=2.
+
+**RESULT H23 (ran 08:57, code-RAG reuse×PLD Qwen3-4B, ngram_min=2, doc=1500 gen=128 rounds=2):**
+B/A=**1.76×** (prefill reuse, bit-exact, t=9.1) — STRONG. C/B=**0.95×** (PLD decode neutral/slightly-neg,
+t=0.1), accept med **7%**, tok/fwd 1.38 (≈plain 1.0). FINDING: on code-completion, cache-reuse (caching the
+codebase) is the win; PLD does NOT help because the model writes NOVEL code (reuses identifiers but doesn't
+copy helper bodies verbatim → n-gram rarely matches). Contrast prose-RAG where PLD helped (accept 24-39%).
+=> ROUTING REFINEMENT: PLD's decode win requires VERBATIM copy (prose extraction / doc-edit); code-completion
+isn't verbatim enough → for code-RAG use cache-reuse (e23) ALONE, skip PLD. Not a new keeper (confirms e23
+generalizes to cached code) + clean PLD-on-code negative. Next fire: add one-liner to SHAREABLE_FINDINGS
+composition/routing section. results/h23_coderag_qwen4b.json.
+
+---
+
+## Iteration 10 — 2026-06-09 10:02 AKDT
+**Reviewed H23 (above): formalized** the code-RAG routing rule into SHAREABLE_FINDINGS (cache-reuse wins
+code-RAG 1.76×; PLD decode neutral on code-completion — needs verbatim copy). Memory tight (~61MB → 8B gated).
+Picked a LIGHT, big-effect, operationally-useful characterization (not a retread, clears noise):
+
+**Hypotheses (6):**
+- H24. doc-length scaling of the composition: reuse_pld_bench prose, ngram_min=2, doc-tokens ∈ {750,1500,3000},
+  same-window, gen=128 rounds=1. Quantifies how B/A (prefill-reuse win) and C/A grow with cached-context
+  length — operators want "how long must the cached doc be for reuse to pay?". Big-effect (clears noise),
+  light. **[CHOSEN]**
+- H14. 8B reused-doc ngram tuning — MEMORY-GATED (>150k free; ~4k now).
+- H20. batched RAG e21×e29 — memory-heavy, gated.
+- H19. draft-SD Qwen code ≥6 pairs — noise-prone.
+- H25. stronger code-copy priming — artificial (real code-completion isn't verbatim); low value.
+- H26. gen-length scaling of C/A (gen {64,128,256}) — B/A shrinks as gen grows (prefill amortizes); pairs
+  with H24 to map the (doc-len × gen) value surface. Follow-up.
+
+**Choice & why:** H24 — characterizes the composition's value vs cached-context length (the operator's key
+question), light enough for tight memory, big-effect so it clears the noise floor. New info, not a retread.
+
+**Run:** reuse_pld_bench Qwen3-4B prose, ngram_min=2, doc-tokens ∈ {750,1500,3000}, gen=128 rounds=1, same-window.

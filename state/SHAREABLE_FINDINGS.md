@@ -171,6 +171,14 @@ degenerates into repetition, so it reads as dense-copy not open-ended). Highest-
 MEMORY-GATED on this chronically-full 16GB box (Ollama resident): ngram tuning on the 8B headline model,
 and batched RAG (e21×e29) — both await a >150k-free-pages window.
 
+**Routing refinement (iter 9, code-RAG):** the reuse×PLD composition was tested on a cached-CODE module +
+code-completion queries. Cache-reuse still wins big (B/A=**1.76×** bit-exact — caching a codebase and not
+re-prefilling it per query), but PLD's DECODE add is NEUTRAL on code-completion (C/B=0.95×, accept 7%,
+tok/fwd 1.38≈plain) because the model writes NOVEL code (reuses identifiers but not helper bodies verbatim).
+=> PLD's decode win needs VERBATIM copying (prose extraction / doc-edit, accept 24-39%); code-completion
+isn't verbatim enough. RULE: for code-RAG (cached codebase + completion) use cache-reuse (e23) alone; add
+PLD only for verbatim-quoting workloads.
+
 ## PLD per-model / per-workload results — CANONICAL (adaptive=1, ngram_min=2, max_draft=24, ngram_max=3, paired rounds, effective tok/s)
 | model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
 |-------|------|-----|---------------------|------|-------|---------------------------|
