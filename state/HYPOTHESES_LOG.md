@@ -156,3 +156,39 @@ Qwen's num_draft optimum (a different model family + faster target than the 8B t
 Cheap, light enough for the tight-memory window (Qwen3-4B + 0.6B ≈ 2.7GB), same-window nd1-vs-nd2.
 
 **Run:** sd_bench Qwen3-4B target + Qwen3-0.6B draft, essay, gen=160 pairs=3, num_draft ∈ {1,2} same-window.
+
+**RESULT H18 (ran 03:43, draft-SD num_draft sweep Qwen3-4B essay, 3 pairs):** nd=1: 1.08× (t=0.6,
+accept 41%); nd=2: 0.99× (t=−1.1, accept 52%). INCONCLUSIVE/NEGATIVE — per-pair spread huge (nd1
+−17/+14/+26%; nd2 +1.5/−3/−18%), both |t|<1.1, neither clears 1.05 & t>2.5. Only stable signal is the
+MECHANISM: accept_frac rises 41%→52% with nd (expected). Lesson: a ~1.1× draft-SD delta is below the
+noise floor at 3 pairs under memory pressure — copy-heavy PLD (big effect) clears noise, small draft-SD
+deltas don't. Don't claim nd=1>nd=2 (within noise). Prior documented Qwen nd=2 essay 1.18× stands (cleaner
+run); not reproduced strongly here. No ledger change. => future small-delta tests need ≥6 pairs or a
+quiet-memory window. results/h18_nd{1,2}.json.
+
+---
+
+## Iteration 5 — 2026-06-09 04:46 AKDT
+**Reviewed H18 (above): INCONCLUSIVE NEGATIVE** (draft-SD ~1.1× below the 3-pair noise floor under
+memory pressure; only accept_frac 41→52% was stable). Lesson applied: read SMALL deltas via mechanism
+(tok/fwd), not the noisy effective ratio. Remaining gap in the ngram_min=2 recipe: the open-ended /
+LOW-copy floor — does ngram_min=2 stay harmless (or help) where PLD has nothing to copy?
+
+**Hypotheses (6):**
+- H17. NON-adaptive PLD on essay (low-copy, exposes spurious-match cost), ngram_min {1,2}, Qwen3-4B,
+  rounds=4, same-window. PREDICTION (mechanism): ngram_min=2 → HIGHER tok/fwd (fewer spurious 1-gram
+  verifies) → less negative effective. Confirms ngram_min=2 is the safer default even w/o adaptive.
+  Read tok/fwd, not just ratio. Cheap. **[CHOSEN]**
+- H12. ngram_max {2,3,4} on sparse reused-doc → likely 3 optimal (neutral). Cheap, big-effect (clears noise).
+- H13. adaptive PLD ported into reuse_pld_bench → no-downside floor for reuse×PLD (deployable safety).
+  Medium (code change).
+- H14. ngram_min {1,2} on 8B reused-doc → big-effect/headline-model, but MEMORY-GATED (>150k free;
+  ~4k now). Expected: neutral (8B copies densely, accept 33% → dense regime). Defer.
+- H19. draft-SD on Qwen code workload, ≥6 pairs → resolve nd optimum above the noise floor. Cheap-ish.
+- H11. max_draft 48 on reused-doc → likely neutral (runs ~10 < 24 cap).
+
+**Choice & why:** H17 — closes the ngram_min=2 recipe (safe across sparse✓/dense✓/open-ended?) and
+sidesteps the noise trap by reading the MECHANISM (tok/fwd) where the effective ratio is noise-bound.
+Cheap, light for the tight-memory window.
+
+**Run:** pld_bench Qwen3-4B essay, adaptive=0, gen=200 rounds=4, ngram_min ∈ {1,2} same-window.
