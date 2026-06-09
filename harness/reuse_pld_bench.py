@@ -95,10 +95,28 @@ def build_doc(tok, doc_tokens):
     return ids
 
 
+def build_code_doc(tok, doc_tokens):
+    """A long cached CODE module of labeled helper functions, so code-completion answers REUSE its
+    identifiers/signatures verbatim — a different copy profile than prose (code-RAG / cached-codebase)."""
+    helpers = [
+        "def validate_build_hash(tag, manifest):\n    \"\"\"True iff manifest['hash'] matches the release tag.\"\"\"\n    return manifest.get('hash') == release_hash_for(tag)\n",
+        "def drain_load_balancer(lb, timeout_s=30):\n    \"\"\"Stop new traffic; wait for in-flight requests to finish.\"\"\"\n    lb.set_mode('drain')\n    return lb.wait_idle(timeout_s)\n",
+        "def run_migration(db, dry_run=True):\n    \"\"\"Apply pending migrations; dry_run validates without writing.\"\"\"\n    return db.migrate(plan=db.pending(), dry_run=dry_run)\n",
+        "def promote_canary(service, percent):\n    \"\"\"Shift `percent` of traffic to the canary build.\"\"\"\n    return service.route(canary=percent, stable=100 - percent)\n",
+        "def error_rate(window_s=300):\n    \"\"\"Fraction of failed requests over the trailing window.\"\"\"\n    return metrics.count('errors', window_s) / max(1, metrics.count('all', window_s))\n",
+        "def rollback(service, previous_image):\n    \"\"\"Revert to previous_image and freeze further deploys.\"\"\"\n    service.deploy(previous_image)\n    deploy_freeze.set()\n    return page_oncall('rollback')\n",
+    ]
+    base = "# on-call deployment helpers module. Reuse these functions; do not reinvent them.\n\n"
+    text = base + "\n".join(helpers * 8)
+    ids = tok.encode(text)[:doc_tokens]
+    return ids
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--doc-tokens", type=int, default=1500, dest="doc_tokens")
+    ap.add_argument("--doc-kind", default="prose", choices=["prose", "code"], dest="doc_kind")
     ap.add_argument("--gen", type=int, default=128)
     ap.add_argument("--rounds", type=int, default=2)
     ap.add_argument("--cooldown", type=float, default=2.0)
@@ -113,21 +131,37 @@ def main():
     from mlx_lm.models import cache as cm
     target, tok = load(args.model)
 
-    doc_ids = build_doc(tok, args.doc_tokens)
+    if args.doc_kind == "code":
+        doc_ids = build_code_doc(tok, args.doc_tokens)
+        # code-completion: answers REUSE the cached module's function names/signatures (copy, code-style)
+        QUERIES = [
+            "Write deploy(tag, manifest, db, service) that uses validate_build_hash, drain_load_balancer, run_migration, then promote_canary.",
+            "Write a guard that calls error_rate and, if it exceeds 0.02, calls rollback.",
+            "Write a function that validates the build hash then drains the load balancer.",
+            "Compose run_migration as a dry run followed by promote_canary at 10 percent.",
+            "Write check_and_rollback(service, previous_image) using error_rate and rollback.",
+            "Write a canary step that calls promote_canary then checks error_rate.",
+            "Write a helper that uses validate_build_hash and run_migration.",
+            "Write deploy_safe that drains the load balancer, migrates dry-run, then promotes the canary.",
+        ]
+        q_prefix, q_suffix = "\n\nTask: ", "\n```python\n"
+    else:
+        doc_ids = build_doc(tok, args.doc_tokens)
+        # short queries whose answers QUOTE/extract from the cached document (copy-heavy => PLD fires)
+        QUERIES = [
+            "Quote SECTION A — the deployment checklist — verbatim.",
+            "Repeat the rollback policy from SECTION B exactly as written.",
+            "What are the data retention periods in SECTION C? Quote them.",
+            "State the service levels from SECTION D word for word.",
+            "List the security baseline items in SECTION E exactly.",
+            "Quote the deployment checklist steps in order.",
+            "Repeat the rollback policy verbatim.",
+            "Quote the data retention rule for audit records and PII.",
+        ]
+        q_prefix, q_suffix = "\n\nQuestion: ", "\nAnswer (quote the document): "
     doc_len = len(doc_ids)
     doc_step = aligned_step(doc_len)
-    # short queries whose answers QUOTE/extract from the cached document (copy-heavy => PLD fires)
-    QUERIES = [
-        "Quote SECTION A — the deployment checklist — verbatim.",
-        "Repeat the rollback policy from SECTION B exactly as written.",
-        "What are the data retention periods in SECTION C? Quote them.",
-        "State the service levels from SECTION D word for word.",
-        "List the security baseline items in SECTION E exactly.",
-        "Quote the deployment checklist steps in order.",
-        "Repeat the rollback policy verbatim.",
-        "Quote the data retention rule for audit records and PII.",
-    ]
-    query_ids = [tok.encode("\n\nQuestion: " + q + "\nAnswer (quote the document): ") for q in QUERIES]
+    query_ids = [tok.encode(q_prefix + q + q_suffix) for q in QUERIES]
     nq = len(query_ids)
     print(f"  doc prefix: {doc_len} tokens (aligned step={doc_step}); {nq} copy-heavy queries x "
           f"{args.rounds} rounds; gen={args.gen}")

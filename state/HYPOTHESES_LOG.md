@@ -291,3 +291,27 @@ reuse×PLD (cached code module + completion query — different copy profile, ne
 addition), H24 doc-length scaling of the composition (doc-tokens {1500,3000}), H19 draft-SD code ≥6 pairs.
 Avoid re-running mined ngram sweeps. Near day 7: final consolidation + DONE-style summary.
 **Backlog (unchanged):** H14[gated], H20[gated], H23 code-RAG, H24 doc-length, H19 draft-SD code.
+
+---
+
+## Iteration 9 — 2026-06-09 08:57 AKDT
+**No prior run to review (iter8 was consolidation).** Memory tight (~70MB free → 8B/batch still gated).
+Picked a genuinely-NEW LIGHT test: code-RAG. Added `--doc-kind code` to reuse_pld_bench (build_code_doc:
+cached Python helper module + code-completion queries that should REUSE its function names/signatures).
+Smoke (doc=400) PASSED (B bit-exact, C argmax-faithful, no crash) and hinted accept is LOW (~8%, tok/fwd
+1.33) — the model writes NEW code rather than copying helpers verbatim.
+
+**Hypotheses (6):**
+- H23. code-RAG reuse×PLD (Qwen3-4B, cached code module + completion queries, ngram_min=2, doc=1500,
+  gen=128, rounds=2). Q: does PLD help code-completion (different copy profile)? Smoke says accept low →
+  expect PLD decode marginal, prefill-reuse (B/A) the main win. Informative either way. **[CHOSEN]**
+- H14. 8B reused-doc ngram tuning — MEMORY-GATED (>150k free).
+- H20. batched RAG e21×e29 — memory-heavy, gated.
+- H24. doc-length scaling {1500,3000} — near-definitional B/A growth; low value.
+- H19. draft-SD Qwen code ≥6 pairs — noise-prone small delta.
+- H25. lower the answer-prefix priming so the model copies code more (force "reuse exactly") — follow-up if H23 shows low copy.
+
+**Choice & why:** H23 — characterizes reuse×PLD on a REAL second use case (cached codebase + completion)
+with a genuinely different copy profile than prose-quoting. New info, light, big-effect prefill component.
+
+**Run:** reuse_pld_bench Qwen3-4B --doc-kind code, doc=1500 gen=128 rounds=2 ngram_min=2.
