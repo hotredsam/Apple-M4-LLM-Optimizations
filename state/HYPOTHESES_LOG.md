@@ -265,3 +265,29 @@ which determines how broadly to recommend ngram_min=2. New information (not a re
 clears noise. (8B/batch still gated on memory.)
 
 **Run:** reuse_pld_bench Llama-3.2-3B-Instruct-4bit reused-doc, gen=128 rounds=2, ngram_min ∈ {1,2} same-window.
+
+**RESULT H21 (ran 06:52, ngram_min {1,2} on Llama-3.2-3B reused-doc, same-window, rounds=2):**
+ngram1: C/B=1.13× (t=1.9, below bar), accept med 11%. ngram2: C/B=**1.72×** (t=4.3, CLEARS bar), accept
+med **39%**. GENERALIZES Qwen→Llama and is STRONGER on Llama-3B (accept 11→39%, vs Qwen 14→24%) — Llama's
+1-gram matches were noisier so filtering helps more. Mechanism (accept-rate jump) backs the C/B gain; not
+noise. B bit-exact (match 1.000), C argmax-faithful (1.000 here). => KEEPER CONFIRMATION: ngram_min=2 is
+the right default across model families for sparse-copy reused-cache PLD. Formalize at next fire (add
+cross-family note to SHAREABLE_FINDINGS ngram_min=2 section + ledger). results/h21_llama3b_ngram{1,2}.json.
+
+---
+
+## Iteration 8 — 2026-06-09 07:54 AKDT — CONSOLIDATION (no GPU run)
+**Reviewed H21 (above): KEPT/FORMALIZED.** ngram_min=2 cross-family confirmed (Qwen-4B + Llama-3B), with
+accept-rate mechanism (14→24%, 11→39%). Added cross-family note + a loop running-summary to SHAREABLE_FINDINGS.
+**Decision: consolidation, NO new benchmark this fire.** Rationale: (a) the cheap PLD param lever is fully
+mined (ngram_min=2 banked + confirmed; ngram_max/max_draft neutral); (b) the highest-value pending tests
+(8B ngram-tuning H14, batched-RAG H20) are MEMORY-GATED and memory has been chronically tight (~4-5k free
+pages, Ollama resident) for the whole loop; (c) running another expected-neutral marginal Qwen sweep would
+just add noise. Better to bank the clean summary and switch posture.
+**New posture for subsequent fires:** each fire, check free pages — if >150k (memory freed, e.g. Ollama
+idle), IMMEDIATELY run H14 (8B reused-doc ngram_min {1,2}, the headline-model confirmation) or H20 (batched
+RAG). If still tight, pick ONE genuinely-new LIGHT test from the backlog (not a retread): H23 code-RAG
+reuse×PLD (cached code module + completion query — different copy profile, needs a small build_code_doc
+addition), H24 doc-length scaling of the composition (doc-tokens {1500,3000}), H19 draft-SD code ≥6 pairs.
+Avoid re-running mined ngram sweeps. Near day 7: final consolidation + DONE-style summary.
+**Backlog (unchanged):** H14[gated], H20[gated], H23 code-RAG, H24 doc-length, H19 draft-SD code.

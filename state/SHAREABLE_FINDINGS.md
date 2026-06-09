@@ -148,15 +148,28 @@ to multi-turn, not a new technique. It is also inherently argmax-faithful with L
 turns) — but production only ever runs the stateful path, so this is the canonical output, not a
 quality loss. Documented, not claimed as a keeper.
 
-### Loop refinement (2026-06-09) — ngram_min=2 is the better PLD default
-The hourly loop's first win: PLD's `ngram_min` should default to **2, not 1**. Requiring a 2-token
-trailing-match drops spurious single-token drafts that get proposed-then-rejected (wasted verify
-forwards). It is a strictly-better-or-equal change: it HELPS the sparse-copy / paraphrase regime
-(reused-cache RAG on Qwen3-4B: C/B 1.14×→**1.42×**, t 1.5→3.0, accept 14%→24%) and is NEUTRAL on the
-dense verbatim-copy regime (standalone doc-edit: tok/fwd identical at 10.53, accept 100%, speedup
-1.89×↔1.85× = noise) — because on dense copy the trailing n-gram always finds a long unambiguous match,
-so the 1-vs-2 minimum picks the same point. The canonical numbers below were measured at ngram_min=1;
-they hold (ngram_min=2 only changes the sparse-copy cases, upward). Ledger: h1_ngram2 (kept).
+### Loop refinement (2026-06-09) — ngram_min=2 is the better PLD default (cross-family confirmed)
+The hourly research loop's main win: PLD's `ngram_min` should default to **2, not 1**. Requiring a
+2-token trailing-match drops spurious single-token drafts that get proposed-then-rejected (wasted verify
+forwards). It is a strictly-better-or-equal change, confirmed across two model families by the accept-rate
+mechanism (not just the noisy effective ratio):
+- **Sparse-copy / RAG (reused-cache) — HELPS, more for noisier models:** Qwen3-4B C/B 1.14×→**1.42×**
+  (accept 14%→24%, t 1.5→3.0); Llama-3.2-3B C/B 1.13×→**1.72×** (accept **11%→39%**, t 1.9→4.3). Llama's
+  1-gram matches were noisier, so filtering them helps more.
+- **Dense verbatim-copy (doc-edit, longdoc) — NEUTRAL:** tok/fwd identical (10.53), accept 100% at both
+  ngram_min — on dense copy the trailing n-gram always finds a long unambiguous match, so 1-vs-2 picks the
+  same point. (Verified on Qwen3-4B doc + longdoc.)
+The canonical PLD table below was measured at ngram_min=1; it holds (ngram_min=2 only moves the
+sparse-copy cases, upward). The OTHER PLD knobs are mined out: ngram_max is neutral (≥2; the 2-gram match
+dominates on sparse copy), max_draft expected neutral (copy runs ~2-10 < the 24 cap). Ledger: h1_ngram2 (kept).
+
+**Loop running-summary (iters 1-7, as of 2026-06-09):** 1 shipped refinement (ngram_min=2, above) +
+clean negatives/neutrals (ngram_max, draft-SD num_draft below the noise floor at few pairs) + 4 measurement
+artifacts CAUGHT by reading the mechanism instead of the ratio (aligned_step=1 prime-length baseline-crippler;
+two baseline-drift "wins" H16/H12; the H18 noise-floor) + 1 workload confound (small models' "essay"
+degenerates into repetition, so it reads as dense-copy not open-ended). Highest-value PENDING tests are
+MEMORY-GATED on this chronically-full 16GB box (Ollama resident): ngram tuning on the 8B headline model,
+and batched RAG (e21×e29) — both await a >150k-free-pages window.
 
 ## PLD per-model / per-workload results — CANONICAL (adaptive=1, ngram_min=2, max_draft=24, ngram_max=3, paired rounds, effective tok/s)
 | model | edit | doc | longdoc (RAG-quote) | code | essay | status (edit/doc/longdoc) |
