@@ -381,3 +381,6 @@ proper doc-scaling to 3000+ (now unblocked by the fix). Next fires: HOLD unless 
 Memory tight (4890 free pages, ~76MB → 8B/batch gated). Cheap levers mined, composition surface
 characterized. No genuinely-new high-value light test available → HOLD (no GPU run), conserve for a
 free-memory window. Banked wins stand; nothing to add.
+
+## Iteration 13 — 2026-06-09 13:08 AKDT — HOLD
+Memory tight (4510 free pages, ~70MB → 8B/batch gated). No new high-value light test; conserving for a free-memory window. Banked wins stand.
