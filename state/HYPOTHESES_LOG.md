@@ -384,3 +384,6 @@ free-memory window. Banked wins stand; nothing to add.
 
 ## Iteration 13 — 2026-06-09 13:08 AKDT — HOLD
 Memory tight (4510 free pages, ~70MB → 8B/batch gated). No new high-value light test; conserving for a free-memory window. Banked wins stand.
+
+## Iteration 14 — 2026-06-09 14:09 AKDT — HOLD
+Memory tight (4085 free pages, ~64MB → 8B/batch gated). Conserving for a free-memory window.
