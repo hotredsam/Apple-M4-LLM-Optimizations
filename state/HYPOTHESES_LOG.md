@@ -123,3 +123,36 @@ default on the realistic RAG-quote workload, the case operators care most about.
 decision value. (8B confirmation H14 deferred — memory too tight for a clean 8B run right now.)
 
 **Run:** pld_bench Qwen3-4B longdoc, gen=200 rounds=3, ngram_min ∈ {1,2} same-window.
+
+**RESULT H16 (ran 02:40, PLD longdoc Qwen3-4B, same-window ngram1 vs ngram2):**
+ngram1: 1.91× (t=23.9), accept 100%, tok/fwd=10.53. ngram2: 2.08× (t=4.2), accept 100%, tok/fwd=10.53.
+SKEPTIC CATCH: the 2.08 LOOKS like a +9% win but **tok/fwd is IDENTICAL (10.53)** — PLD behavior
+unchanged; the 2.08 is inflated by a slower plain baseline in the ngram2 sub-run (11.82 vs 12.59, load
+drift), NOT better drafting. => NEUTRAL, not a keeper. Also: this synthetic "longdoc" is DENSE-copy
+(accept 100%), so it's a 3rd dense-copy neutrality confirmation, not the medium-copy middle I wanted.
+NET: ngram_min=2 default holds (helps sparse reused-cache; neutral on dense doc/longdoc). No ledger change.
+
+---
+
+## Iteration 4 — 2026-06-09 03:43 AKDT
+**Reviewed H16 (above): NEUTRAL** (skeptic-caught noise; tok/fwd identical). ngram_min lever now fully
+characterized (helps sparse reused-cache, neutral on dense doc/longdoc) — diminishing returns there.
+PIVOT to a different keeper: **draft-SD num_draft tuning on Qwen3-4B** (the project pinned "low 1-2"
+mainly via Llama-8B; the faster 4B target may prefer an even lower nd, or nd=2 may already be optimal).
+
+**Hypotheses (7):**
+- H18. draft-SD num_draft {1,2} on Qwen3-4B essay (draft Qwen3-0.6B), same-window → which nd maximizes
+  effective tok/s on a fast small target? Expect nd=2 ~1.18× (known) vs nd=1; small but informative. **[CHOSEN]**
+- H11. max_draft 48 vs 24 (ngram_min=2) reused-doc → likely neutral (sparse copy diverges; runs ~10<24 cap).
+- H12. ngram_max 2 vs 3 (ngram_min=2) on SPARSE reused-doc → shorter required match → matches more often
+  → more drafts? targets the headroom regime. Cheap.
+- H13. adaptive PLD on reused-doc → no-downside floor (robustness, not speed). Cheap.
+- H14. ngram_min=2 on 8B reused-doc → MEMORY-GATED (free pages ~5k now; defer until >150k).
+- H17. ngram_min=2 on essay (PLD-neutral floor) → fewer spurious verifies → less downside? Cheap.
+- H19. draft-SD on Qwen3-4B code workload (vs essay) → does the nd optimum shift by workload? Cheap.
+
+**Choice & why:** H18 — pivots off the saturated PLD-ngram lever to the draft-SD keeper, confirms/refines
+Qwen's num_draft optimum (a different model family + faster target than the 8B the rule was set on).
+Cheap, light enough for the tight-memory window (Qwen3-4B + 0.6B ≈ 2.7GB), same-window nd1-vs-nd2.
+
+**Run:** sd_bench Qwen3-4B target + Qwen3-0.6B draft, essay, gen=160 pairs=3, num_draft ∈ {1,2} same-window.
