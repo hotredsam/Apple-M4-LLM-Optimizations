@@ -91,8 +91,11 @@ def build_doc(tok, doc_tokens):
     ]
     base = "Reference document for the on-call engineering assistant. Read carefully and answer by quoting the relevant section. "
     text = base + " ".join(sections * 8)
-    ids = tok.encode(text)[:doc_tokens]
-    return ids
+    ids = tok.encode(text)
+    while len(ids) < doc_tokens:          # ensure the text is long enough for the requested length
+        text += " " + " ".join(sections * 8)   # (H24 caught a silent cap: [:doc_tokens] returned fewer)
+        ids = tok.encode(text)
+    return ids[:doc_tokens]
 
 
 def build_code_doc(tok, doc_tokens):
@@ -108,8 +111,11 @@ def build_code_doc(tok, doc_tokens):
     ]
     base = "# on-call deployment helpers module. Reuse these functions; do not reinvent them.\n\n"
     text = base + "\n".join(helpers * 8)
-    ids = tok.encode(text)[:doc_tokens]
-    return ids
+    ids = tok.encode(text)
+    while len(ids) < doc_tokens:          # ensure enough text for the requested length (H24 cap fix)
+        text += "\n" + "\n".join(helpers * 8)
+        ids = tok.encode(text)
+    return ids[:doc_tokens]
 
 
 def main():

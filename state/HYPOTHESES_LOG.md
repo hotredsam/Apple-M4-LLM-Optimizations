@@ -349,3 +349,30 @@ Picked a LIGHT, big-effect, operationally-useful characterization (not a retread
 question), light enough for tight memory, big-effect so it clears the noise floor. New info, not a retread.
 
 **Run:** reuse_pld_bench Qwen3-4B prose, ngram_min=2, doc-tokens ∈ {750,1500,3000}, gen=128 rounds=1, same-window.
+
+**RESULT H24 (ran 10:02, doc-length scaling Qwen3-4B reused-doc, ngram_min=2, rounds=1):**
+doc=750: B/A=1.21×, C/A=1.78×. doc=1500(→1499): B/A=1.64×, C/A=2.23×. doc=3000: doc prefix STILL 1499!
+SKEPTIC CATCH (5th): build_doc's synthetic text maxes at ~1499 tokens, so [:3000] returns the full 1499 —
+the "3000" run is a DUPLICATE of the 1499 run, NOT a longer doc. Silver lining: the two 1499 runs AGREE
+(B/A 1.64↔1.60, C/A 2.23↔2.29) — a clean reproducibility check at rounds=1. REAL FINDING: B/A (cache-reuse
+prefill win) GROWS with cached-doc length (750→1.21×, 1499→~1.62× at fixed gen=128) — reuse pays more for
+longer cached contexts, as expected. To probe >1499 properly, build_doc needs more sections (follow-up).
+Operator takeaway: cache-reuse value rises with prefix length; already strong (~1.6×) at 1500 tokens.
+Not a keeper (characterization of e23/e29). results/h24_doc{750,1500,3000}.json (last two ≈ identical).
+
+---
+
+## Iteration 11 — 2026-06-09 11:04 AKDT — HOLD (no GPU run) + harness fix
+**Reviewed H24 (above):** B/A grows with cached-doc length (750→1.21×, 1500→~1.62×); doc=3000 was a silent
+duplicate (build_doc text capped at 1499). Composition value surface now essentially known: B/A rises with
+prefix length (H24), falls with gen length (e27: 1.50@gen160→1.26@gen320) — i.e. B/A ≈ f(prefix/gen ratio).
+**Decision: HOLD the GPU benchmark this fire (conserve), do a productive NON-GPU fix instead.** Rationale:
+(a) PLD params mined; (b) the composition surface is characterized (B/A ~ prefix/gen); (c) a gen-scaling
+sweep (H26) would be largely redundant with e27's gen-axis; (d) the only HIGH-VALUE tests left (8B H14,
+batched-RAG H20) are memory-gated (~68MB free) and worth far more than another marginal characterization;
+(e) per the loop's conservation rule, don't manufacture low-value runs — conserve for a free-memory window.
+**Fix shipped:** build_doc/build_code_doc now LOOP-extend the text until ≥ doc_tokens (the H24 silent-cap is
+gone) — so a future doc-length scaling test can actually reach 3000+ when memory frees. Compiles clean.
+**Backlog (unchanged):** H14 [gated, headline], H20 [gated], H26 gen-scaling (low marginal value),
+proper doc-scaling to 3000+ (now unblocked by the fix). Next fires: HOLD unless memory frees (>150k) → then
+8B/batch; or a genuinely-new lever appears.
