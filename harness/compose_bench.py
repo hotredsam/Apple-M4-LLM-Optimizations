@@ -50,15 +50,15 @@ def _prefill_into(model, cache, ids, step=512):
 
 
 def aligned_step(n, cap=512):
-    """Largest divisor of n that is <= cap (so prefilling n tokens lands a chunk boundary EXACTLY
-    at n). Reuse is then BIT-EXACT to a full-prefill chunked the same way: MLX's quantized matmul is
-    shape-sensitive at the ULP level, so a mis-aligned last system chunk (one that spills into user
-    tokens) yields ULP-different system KV that flips greedy near-ties mid-generation. Aligning
-    removes that => the system region is chunked identically in both paths => identical KV."""
-    for d in range(min(n, cap), 0, -1):
-        if n % d == 0:
-            return d
-    return n
+    """Prefill chunk size for the shared prefix, capped at `cap`. BIT-EXACTNESS requires only that
+    (a) the prefix is prefilled as its OWN sequence of forwards so a chunk boundary lands exactly at
+    n (the callers do this — they prefill the prefix separately from the user suffix), and (b) the
+    SAME step is used for the prefix in both the reused cache and the baseline full-prefill, so the
+    prefix region is chunked into identically-SHAPED forwards (MLX's quantized matmul is shape-
+    sensitive at the ULP level; matched shapes => identical KV). The step need NOT divide n. (An
+    earlier version required a divisor of n, which fell back to step=1 for prime n like 1499 —
+    catastrophically slow and a baseline-crippling measurement artifact. min(n, cap) avoids that.)"""
+    return min(n, cap)
 
 
 def _plain_decode(model, cache, cur, gen):

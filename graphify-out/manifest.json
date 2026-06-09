@@ -1,0 +1,272 @@
+{
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/autoresume/run_agent.sh": {
+    "mtime": 1780733875.0,
+    "ast_hash": "c16d7264238a3d433a88f4f7cfe70739",
+    "semantic_hash": "c16d7264238a3d433a88f4f7cfe70739"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/_diag_align.py": {
+    "mtime": 1780915064.943376,
+    "ast_hash": "7442708f143dde6052e5d432370e7868",
+    "semantic_hash": "7442708f143dde6052e5d432370e7868"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/_diag_reuse.py": {
+    "mtime": 1780909932.41585,
+    "ast_hash": "b7ab3a794eee86c5d78697ab3854ff5b",
+    "semantic_hash": "b7ab3a794eee86c5d78697ab3854ff5b"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/ab_bench.py": {
+    "mtime": 1780764896.1058428,
+    "ast_hash": "6d5e0dd279447833bfb56ecb1cb4ebc3",
+    "semantic_hash": "6d5e0dd279447833bfb56ecb1cb4ebc3"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/batch_bench.py": {
+    "mtime": 1780817167.8229387,
+    "ast_hash": "4fe9da3660d7a8fc0f977c85a42beb8f",
+    "semantic_hash": "4fe9da3660d7a8fc0f977c85a42beb8f"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/bench.py": {
+    "mtime": 1780745337.5930767,
+    "ast_hash": "ba8de89cdd13144da8f7ff0f2071387b",
+    "semantic_hash": "ba8de89cdd13144da8f7ff0f2071387b"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/cache_reuse_bench.py": {
+    "mtime": 1780989481.599432,
+    "ast_hash": "2738120c493722d81a0d0784cc1087a5",
+    "semantic_hash": "2738120c493722d81a0d0784cc1087a5"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/compose_bench.py": {
+    "mtime": 1780989472.3153791,
+    "ast_hash": "01d1e0356b3ac8d5359c60392d3f83d7",
+    "semantic_hash": "01d1e0356b3ac8d5359c60392d3f83d7"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/hybrid_bench.py": {
+    "mtime": 1780818200.5767562,
+    "ast_hash": "abefb66b73998546cb44a43f8557cd9a",
+    "semantic_hash": "abefb66b73998546cb44a43f8557cd9a"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/kv_quality.py": {
+    "mtime": 1780764928.5811174,
+    "ast_hash": "a249a313af451763d00e4b6b0aba3eb9",
+    "semantic_hash": "a249a313af451763d00e4b6b0aba3eb9"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/multiturn_bench.py": {
+    "mtime": 1780916785.5209646,
+    "ast_hash": "199a94f63b9e0ad4a7921f37f6455042",
+    "semantic_hash": "199a94f63b9e0ad4a7921f37f6455042"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/pld_bench.py": {
+    "mtime": 1780764903.2976863,
+    "ast_hash": "ff2a341c88d2e3fde9bfe0c21135a160",
+    "semantic_hash": "ff2a341c88d2e3fde9bfe0c21135a160"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/power.sh": {
+    "mtime": 1780733705.0,
+    "ast_hash": "e6072b67cba21f112fd02c59200df1d0",
+    "semantic_hash": "e6072b67cba21f112fd02c59200df1d0"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/profile_gpu.sh": {
+    "mtime": 1780733705.0,
+    "ast_hash": "a658d2b33bdd694e0953ee67494f53a4",
+    "semantic_hash": "a658d2b33bdd694e0953ee67494f53a4"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/quality.py": {
+    "mtime": 1780733705.0,
+    "ast_hash": "a7f161e80a5db76636ade862c54881b9",
+    "semantic_hash": "a7f161e80a5db76636ade862c54881b9"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/reuse_pld_bench.py": {
+    "mtime": 1780987109.1395998,
+    "ast_hash": "ecbfdf3e535e148d863958ab56b6bd0e",
+    "semantic_hash": "ecbfdf3e535e148d863958ab56b6bd0e"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/sd_bench.py": {
+    "mtime": 1780776719.8235314,
+    "ast_hash": "bc50f4d15e64ceed3d34541f4ccc5f49",
+    "semantic_hash": "bc50f4d15e64ceed3d34541f4ccc5f49"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/sysinfo.py": {
+    "mtime": 1780733673.0,
+    "ast_hash": "86d009b8e026afd6a9d0c0660f25b57b",
+    "semantic_hash": "86d009b8e026afd6a9d0c0660f25b57b"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/experiment_template.py": {
+    "mtime": 1780733833.0,
+    "ast_hash": "72c776b97ac38c4aadb1b074b13cee56",
+    "semantic_hash": "72c776b97ac38c4aadb1b074b13cee56"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/experiments/e01_kv_quant_symmetric.py": {
+    "mtime": 1780733833.0,
+    "ast_hash": "2f5355d14c6bfbfe91f704141d998bfb",
+    "semantic_hash": "2f5355d14c6bfbfe91f704141d998bfb"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/experiments/e01_run.py": {
+    "mtime": 1780739301.515103,
+    "ast_hash": "33d9f498580f0ab484ccbb9d795f5652",
+    "semantic_hash": "33d9f498580f0ab484ccbb9d795f5652"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/experiments/e15a_run.py": {
+    "mtime": 1780765035.9561994,
+    "ast_hash": "f10c5d582718d99d729e243e02514096",
+    "semantic_hash": "f10c5d582718d99d729e243e02514096"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/experiments/e16_prefill_sweep.py": {
+    "mtime": 1780739001.3729365,
+    "ast_hash": "44df14d38cd24f045d7721b5c8c35631",
+    "semantic_hash": "44df14d38cd24f045d7721b5c8c35631"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/ledger.py": {
+    "mtime": 1780733757.0,
+    "ast_hash": "1598535b901f723415e242ea34e212fc",
+    "semantic_hash": "1598535b901f723415e242ea34e212fc"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/pld_decode.py": {
+    "mtime": 1780748377.5458598,
+    "ast_hash": "943a537c20d2bee260963c09caa513cf",
+    "semantic_hash": "943a537c20d2bee260963c09caa513cf"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/resolve_model.py": {
+    "mtime": 1780734987.6756,
+    "ast_hash": "a46cf1dc537a601f060df677862bfaa4",
+    "semantic_hash": "a46cf1dc537a601f060df677862bfaa4"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/run_baselines.sh": {
+    "mtime": 1780735870.7795982,
+    "ast_hash": "f4c3e0f85e43908b19636de2e6582c95",
+    "semantic_hash": "f4c3e0f85e43908b19636de2e6582c95"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/scripts/download_models.sh": {
+    "mtime": 1780734007.0,
+    "ast_hash": "b38544f3c3fd6e596f5c4b3cfcfd91de",
+    "semantic_hash": "b38544f3c3fd6e596f5c4b3cfcfd91de"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/scripts/setup.sh": {
+    "mtime": 1780734007.0,
+    "ast_hash": "d71dd662cba5f001fa93b1e2c2bc4f04",
+    "semantic_hash": "d71dd662cba5f001fa93b1e2c2bc4f04"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/scripts/verify_env.sh": {
+    "mtime": 1780734007.0,
+    "ast_hash": "9f1fd7d7686dec3b9208c7e50d33cc6b",
+    "semantic_hash": "9f1fd7d7686dec3b9208c7e50d33cc6b"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/CLAUDE.md": {
+    "mtime": 1780733377.0,
+    "ast_hash": "2ef19645e2b4ed63bdb491cd2f188687",
+    "semantic_hash": "2ef19645e2b4ed63bdb491cd2f188687"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/GOAL.md": {
+    "mtime": 1780733334.0,
+    "ast_hash": "f71808501b8b02b150698336c0df0f0c",
+    "semantic_hash": "f71808501b8b02b150698336c0df0f0c"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/README.md": {
+    "mtime": 1780781952.8102384,
+    "ast_hash": "48f11549c4982967281e5b1392aa5107",
+    "semantic_hash": "48f11549c4982967281e5b1392aa5107"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/START_HERE.md": {
+    "mtime": 1780733377.0,
+    "ast_hash": "5411022d14de3a2a7bc809833b004303",
+    "semantic_hash": "5411022d14de3a2a7bc809833b004303"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/autoresume/README.md": {
+    "mtime": 1780733902.0,
+    "ast_hash": "4467130f1966ded0e0682332e7db102c",
+    "semantic_hash": "4467130f1966ded0e0682332e7db102c"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/autoresume/session_prompt.md": {
+    "mtime": 1780812961.96366,
+    "ast_hash": "07b75eb28d665590f1c9c77618a8d471",
+    "semantic_hash": "07b75eb28d665590f1c9c77618a8d471"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/00_MISSION.md": {
+    "mtime": 1780733407.0,
+    "ast_hash": "6b512e4c6ad7d5cc0a028faf7a812f1b",
+    "semantic_hash": "6b512e4c6ad7d5cc0a028faf7a812f1b"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/01_HARDWARE.md": {
+    "mtime": 1780733407.0,
+    "ast_hash": "d47da9fcbb6c987554239209316af1ba",
+    "semantic_hash": "d47da9fcbb6c987554239209316af1ba"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/02_MICROARCHITECTURE.md": {
+    "mtime": 1780733443.0,
+    "ast_hash": "d1af96953b2fbb7bb5039ff5f44954e8",
+    "semantic_hash": "d1af96953b2fbb7bb5039ff5f44954e8"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/03_OPTIMIZATION_CATALOG.md": {
+    "mtime": 1780733481.0,
+    "ast_hash": "d022faefc091548e7660f4e95d66682f",
+    "semantic_hash": "d022faefc091548e7660f4e95d66682f"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/04_METHODOLOGY.md": {
+    "mtime": 1780733528.0,
+    "ast_hash": "3fa7d50461eb1201d9f2c7d288e3cded",
+    "semantic_hash": "3fa7d50461eb1201d9f2c7d288e3cded"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/05_EXPERIMENT_PROTOCOL.md": {
+    "mtime": 1780733528.0,
+    "ast_hash": "646cc5e8bd6ccf4809bf2d34384cb910",
+    "semantic_hash": "646cc5e8bd6ccf4809bf2d34384cb910"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/06_GUARDRAILS.md": {
+    "mtime": 1780733582.0,
+    "ast_hash": "33d66480661d7b60deb548830b0bd0b6",
+    "semantic_hash": "33d66480661d7b60deb548830b0bd0b6"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/07_AUTORESUME.md": {
+    "mtime": 1780733582.0,
+    "ast_hash": "a868668ad49e18618bcfccce725cfbb1",
+    "semantic_hash": "a868668ad49e18618bcfccce725cfbb1"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/08_RUNTIME_NOTES.md": {
+    "mtime": 1780733582.0,
+    "ast_hash": "e5ecda2d03285f9c64ab73e1008da7d2",
+    "semantic_hash": "e5ecda2d03285f9c64ab73e1008da7d2"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/docs/09_MLX_API_RECON.md": {
+    "mtime": 1780736327.1660938,
+    "ast_hash": "1d979867adfb52d6534a9afc453c8d12",
+    "semantic_hash": "1d979867adfb52d6534a9afc453c8d12"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/harness/workloads/README.md": {
+    "mtime": 1780733722.0,
+    "ast_hash": "e6ac02a5a94801c10abeaa1118b0cdbe",
+    "semantic_hash": "e6ac02a5a94801c10abeaa1118b0cdbe"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/requirements.txt": {
+    "mtime": 1780734017.0,
+    "ast_hash": "a8b0a0d008d27237adb5e16a04f1043b",
+    "semantic_hash": "a8b0a0d008d27237adb5e16a04f1043b"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/catalog.yaml": {
+    "mtime": 1780744108.9525442,
+    "ast_hash": "9e3e81721393f73573cbf714f0ef420f",
+    "semantic_hash": "9e3e81721393f73573cbf714f0ef420f"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/runner/experiments/e03_eliminate_sync_barriers.md": {
+    "mtime": 1780733833.0,
+    "ast_hash": "af81b107117a2d704caf0bec5073d8f6",
+    "semantic_hash": "af81b107117a2d704caf0bec5073d8f6"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/state/DECISIONS_LOG.md": {
+    "mtime": 1780925126.9299653,
+    "ast_hash": "52fc92fe85854346dd4a1e792c16b1bb",
+    "semantic_hash": "52fc92fe85854346dd4a1e792c16b1bb"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/state/NEXT_ACTIONS.md": {
+    "mtime": 1780820124.938385,
+    "ast_hash": "817af716161226348454297144157921",
+    "semantic_hash": "817af716161226348454297144157921"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/state/RESUME_STATE.md": {
+    "mtime": 1780925175.3985276,
+    "ast_hash": "173e9af3f79ccb8954195f0028cde534",
+    "semantic_hash": "173e9af3f79ccb8954195f0028cde534"
+  },
+  "/Users/samuelmchargue/m4-lab-workspace/m4-inference-lab/state/SHAREABLE_FINDINGS.md": {
+    "mtime": 1780925109.774567,
+    "ast_hash": "fde2b80ebd3a58b948203a6df4da4359",
+    "semantic_hash": "fde2b80ebd3a58b948203a6df4da4359"
+  }
+}

@@ -96,6 +96,27 @@ agent workload (sys=1500, diverse prompts):
   amortizes — so cache-reuse pays most on short/medium answers (the agent/chat regime). Quoted as a
   CURVE, not a cherry-picked point.
 
+### e29 — reuse × PLD: the composition that DOES stack on 16 GB (zero extra memory) [KEPT]
+The e27 lesson was that reuse × *draft-SD* doesn't stack because the draft model + a second KV cache
+compete for the scarce 16 GB. PLD needs NEITHER (its n-gram lookup over the cached prefix is free), so
+reuse × PLD should stack with no memory penalty — and it does, big, on the realistic RAG/doc-QA shape
+(a long DOCUMENT cached once + a short query whose answer quotes the doc). harness/reuse_pld_bench.py,
+3 paired conditions (A full-prefill+plain, B reuse+plain, C reuse+PLD), aligned-prefill so B is bit-exact.
+- **Meta-Llama-3.1-8B (doc 1451 tok, gen 128):** B/A = **1.78×** (prefill, bit-exact) × C/B = **2.35×**
+  (PLD decode, t=3.7, accept 33%, tok/fwd **6.35** — it copies ~6 doc tokens per verify) = **C/A 4.19×
+  composed**, **peak 5.02 GB, NO thrash**. Directly contrast e27 on the same 8B: reuse×draft-SD hit
+  5.67 GB and thrashed to C/B=0.82; reuse×PLD stays at 5.02 GB (no draft model) and gets C/B=2.35.
+- **Qwen3-4B:** weaker — B/A=1.53× (bit-exact) × C/B=1.14× (t=1.5, accept 14%) = C/A 1.75×. PLD's decode
+  win is COPY-RATE-GATED: Qwen paraphrases the cached doc, so fewer verbatim n-grams to copy. (Same
+  copy-gating as standalone PLD; the 8B happens to copy the doc much more literally.)
+- HEADLINE: **for copy-heavy / RAG (cached long doc + quote/extract), reuse × PLD is the RIGHT 16 GB
+  composition — up to ~4× composed at zero extra memory, where reuse × draft-SD can't fit.** It is the
+  positive half of the e27 story: on this box the decode lever you stack with cache-reuse should be the
+  memory-free one (PLD), not the memory-competing one (draft-SD). Win size tracks the model's literal
+  copy-rate. (Skeptic note: the first e29 run reported a bogus 12× — traced to `aligned_step` falling
+  back to step=1 for a PRIME prefix length, prefilling the doc one token at a time and crippling the
+  baseline; fixed to a capped step. The 4.19× above is post-fix and the asserts confirm bit-exact reuse.)
+
 ### e23 (existing keeper) UPGRADED from argmax-faithful → BIT-EXACT via prefix-aligned prefill
 Investigating C/B's quality I found e23's reuse was NOT generally bit-exact (only on the original
 short prompts by luck): match_prefix vs naive full-prefill fell to **0.46 @gen160, 0.26 @gen320**

@@ -317,3 +317,23 @@ i.e. e23 applied to multi-turn — not a new technique. Also inherently argmax-f
 divergence (stateful incremental-decode KV vs stateless chunked-reprefill KV; turn0 mfp 0.44, worse
 later) though production only runs the stateful path (so it's the canonical output, not a quality loss).
 Decision: document, do not claim as a keeper. harness/multiturn_bench.py kept for reference.
+
+## [2026-06-08] e29 — compose cache-reuse x PLD (zero extra memory) — KEPT (the positive half of e27)
+Hypothesis: e27 showed reuse x draft-SD doesn't stack on 16GB (draft model + 2nd KV cache thrash). PLD
+needs neither (n-gram lookup over the cached prefix is free), so reuse x PLD should stack with no memory
+penalty on copy-heavy RAG (long doc cached once + short query that quotes the doc).
+What changed: harness/reuse_pld_bench.py — 3 paired conditions (A full-prefill+plain, B reuse+plain,
+C reuse+PLD), single target cache (no draft), aligned-prefill so B is bit-exact, n-gram lookup over the
+full doc+query+gen token list so the answer copies verbatim from the cached doc. Trim back to doc len.
+Result: Meta-Llama-3.1-8B (doc 1451, gen 128): B/A=1.78x (bit-exact) x C/B=2.35x (PLD, t=3.7, accept 33%,
+tok/fwd 6.35) = C/A=4.19x composed, peak 5.02GB NO thrash. SAME 8B contrast: e27 reuse x draft-SD = 5.67GB
+thrash, C/B=0.82. Qwen3-4B weaker: C/B=1.14x (t=1.5, accept 14% — Qwen paraphrases, copy-gated).
+Limiter: PLD is memory-free (no draft), so on the 16GB box it composes with cache-reuse where draft-SD
+can't. PLD's decode win tracks the model's literal copy-rate (8B copies the doc, Qwen paraphrases).
+Decision & why: KEEP. For copy-heavy / RAG (cached doc + quote/extract), reuse x PLD is the right 16GB
+composition — up to ~4x composed at zero extra memory. Completes the e27 story: stack the MEMORY-FREE
+decode lever (PLD) with cache-reuse, not the memory-competing one (draft-SD).
+Skeptic catch: first e29 run reported a bogus 12x — `aligned_step` fell back to step=1 for a PRIME prefix
+length (1499), prefilling the doc one token at a time and crippling baseline A. Fixed aligned_step to a
+capped step (boundary comes from the separate prefix-prefill call + matched step, not divisibility).
+Ledger: e29 (kept, +319.6%). Repro: python harness/reuse_pld_bench.py --model <8B> --doc-tokens 1500 --gen 128 --rounds 2

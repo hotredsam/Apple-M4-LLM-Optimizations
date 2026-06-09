@@ -44,6 +44,20 @@ python runner/pld_decode.py --model mlx-community/Meta-Llama-3.1-8B-Instruct-4bi
 python harness/sd_bench.py --target mlx-community/Meta-Llama-3.1-8B-Instruct-4bit \
     --draft mlx-community/Llama-3.2-1B-Instruct-4bit --workload essay --num-draft 2
 ```
+**Prefill reuse + composition (2026-06-08 update).** A third keeper attacks **prefill**, not decode:
+**prompt-cache reuse** — prefill a long shared prefix (system prompt / cached document) ONCE and reuse
+its KV across requests. It is now **BIT-EXACT** to a full prefill (prefill the shared prefix as its own
+forwards with a matched chunk step; an earlier "must divide the length" variant fell back to step=1 on
+prime lengths and crippled the baseline — fixed). On a long-system + short-turn workload it is
+~1.5–2.5× per request. **Composition on the 16 GB M4 (measured, not assumed):** cache-reuse (prefill)
+stacks cleanly with the **memory-free** decode lever, **PLD**, but **not** with **draft-SD**:
+- **reuse × PLD** (copy-heavy / RAG: cached doc + quote/extract) — Llama-3.1-8B **1.78× prefill ×
+  2.35× PLD = 4.19× composed**, peak 5.02 GB, no thrash (PLD has no draft model / no 2nd cache).
+- **reuse × draft-SD** — *fails* on 8B (C/B 0.82×): the draft model + a second KV cache push past the
+  16 GB budget into swap thrash. So: stack cache-reuse with PLD for copy-heavy traffic; keep draft-SD
+  for from-scratch generation without a big cached prefix. (`harness/reuse_pld_bench.py`,
+  `harness/compose_bench.py`, `harness/cache_reuse_bench.py`.)
+
 **Honest negatives (don't repeat these):** KV-cache quant (`--kv-bits 8`) is net **−14%**
 effective on this machine (non-fused quant tax; raises peak memory); `prefill_step_size` tuning
 is a no-op (default already optimal); forced wired memory hurts. Catalog items e03 (kill

@@ -9,10 +9,12 @@ Sam: "make this bad boy even better." Two real outcomes:
    (diag harness/_diag_align.py): naive full-prefill chunks [system+user] in 512s so its LAST system
    chunk spills into user tokens → different SHAPE than the cache's system-only chunk → MLX quantized
    matmul is ULP-shape-sensitive → system KV differs by ULPs → flips greedy near-ties (compounds over
-   gen). FIX: `aligned_step(n)` (largest divisor ≤512) — prefill the shared prefix with a step that
-   DIVIDES its length so a boundary lands exactly at prefix end → identical KV → BIT-EXACT. PROVEN:
-   step512→0.27, step500(|1500)→1.000 every prompt. Applied to harness/cache_reuse_bench.py +
-   compose_bench.py. Re-ran e23 Qwen3-4B aligned: 2.13× reuse AND worst match_prefix=1.000. Confirmed
+   gen). FIX: prefill the shared prefix as its OWN forwards (boundary lands at prefix end) with a step
+   MATCHED between the cache build and the baseline → prefix chunked into identically-shaped forwards →
+   identical KV → BIT-EXACT. PROVEN: step512(unsplit)→0.27, aligned→1.000 every prompt. `aligned_step`
+   is now `min(n,512)` (NOT a divisor — an earlier divisor-only version fell back to step=1 for PRIME n
+   like 1499, catastrophically slow + baseline-crippling; caught in e29). Applied to cache_reuse_bench.py
+   + compose_bench.py. Re-ran e23 Qwen3-4B aligned: 2.13× reuse AND worst match_prefix=1.000. Confirmed
    bit-exact on Llama-8B too. Strict quality upgrade, zero speed cost. Ledger e23align (kept, +112.6%).
 2. **e27 — composition MEASURED, corrects Phase-4's theoretical "they STACK".** harness/compose_bench.py
    (3 paired conds A=full+plain, B=reuse+plain, C=reuse+dynamic-draft-spec; 16-20 diverse prompts, t
@@ -27,7 +29,29 @@ MACHINE NOTE: this session hit heavy transient memory pressure (16GB: down to ~5
 compressor under external Chrome/Docker/VM load) — 8B stalled, so benchmarking pivoted to light
 Qwen3-4B+0.6B for clean numbers; PAIRED ratios survive thrash, 8B taken opportunistically. New harnesses:
 compose_bench.py, multiturn_bench.py, _diag_reuse.py, _diag_align.py. results/e27_compose_*.json, e23_qwen4b_aligned.json.
-=> results/DONE rewritten (Phase 6 wins banked).
+3. **e29 — reuse × PLD: the composition that DOES stack on 16GB (zero extra memory)** [KEPT]. PLD needs
+   no draft model / no 2nd cache (n-gram lookup over the cached prefix is free), so it composes with
+   cache-reuse where draft-SD (e27) couldn't. RAG/doc-QA (long doc cached once + query that quotes it).
+   harness/reuse_pld_bench.py. Meta-Llama-3.1-8B: B/A=1.78× (bit-exact) × C/B=2.35× (PLD, t=3.7, accept
+   33%, tok/fwd 6.35) = C/A=**4.19× composed, peak 5.02GB NO thrash** (vs e27 reuse×draftSD 5.67GB
+   thrash C/B=0.82). Qwen3-4B weaker C/B=1.14× (copy-gated, paraphrases). => for copy-heavy/RAG, stack
+   the MEMORY-FREE decode lever (PLD) with cache-reuse, not the memory-competing one (draft-SD). Ledger
+   e29 (kept, +319.6%). Caught+fixed the aligned_step prime-len step=1 artifact here.
+
+## HOURLY RESEARCH LOOP (Sam /loop, 2026-06-08 → 2026-06-15, 7 days)
+Each hour: review previous benchmark → 5-10 new hypotheses → log to state/HYPOTHESES_LOG.md → choose best
+→ run ONE paired benchmark (background, light Qwen default, 8B only in a free window) → keep/revert by
+discipline → commit → reschedule +3600s. Stops after 2026-06-15. Driven by ScheduleWakeup; the loop
+supersedes results/DONE. Iteration 1 logged: H1 = PLD ngram_min=2 (improve copy-efficiency on reused
+cache). A fresh agent: read state/HYPOTHESES_LOG.md for the loop's running log + next action.
+
+MACHINE NOTE: this session hit heavy transient memory pressure (16GB: down to ~50MB free, ~5GB
+compressor under external Chrome/Docker/VM load) — 8B stalled, so benchmarking pivoted to light
+Qwen3-4B+0.6B for clean numbers; PAIRED ratios survive thrash, 8B taken opportunistically. New harnesses:
+compose_bench.py, multiturn_bench.py, reuse_pld_bench.py, _diag_reuse.py, _diag_align.py.
+results/e27_compose_*.json, e29_reuse_pld_*.json, e23_qwen4b_aligned.json. Also: graphify knowledge graph
+built at graphify-out/ (331 nodes, 31 communities) — `graphify query "..."` for codebase Q&A.
+=> Phase 6 banked (e23 bit-exact, e27 + e29 composition); hourly loop now running.
 
 ## PHASE 5 — KERNEL FRONTIER (Sam-authorized 2026-06-07) — PURSUED & TAPPED OUT
 Scoped via workflow wggjh1frj. mx.fast.metal_kernel = JIT custom kernels, no rebuild (a 4-bit qmv IS

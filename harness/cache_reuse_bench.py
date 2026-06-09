@@ -26,15 +26,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 def aligned_step(n, cap=512):
-    """Largest divisor of n that is <= cap, so prefilling n tokens lands a chunk boundary EXACTLY at
-    n. With this, the reused (system-only) cache and a full prefill chunk the system region
-    identically => BIT-EXACT decode. (MLX's quantized matmul is shape-sensitive at the ULP level, so
-    a mis-aligned last system chunk spilling into user tokens yields ULP-different system KV that
-    flips greedy near-ties mid-generation — the cause of the prior argmax-faithful-only divergence.)"""
-    for d in range(min(n, cap), 0, -1):
-        if n % d == 0:
-            return d
-    return n
+    """Prefill chunk size for the shared prefix, capped at `cap`. BIT-EXACTNESS requires only that
+    the prefix is prefilled as its OWN forwards (boundary lands exactly at n — _run_request uses
+    prefix_len to do this) AND the SAME step is used in the reused cache and the baseline, so the
+    prefix is chunked into identically-SHAPED forwards (MLX's quantized matmul is ULP-shape-
+    sensitive; matched shapes => identical KV). The step need NOT divide n. (A prior divisor-only
+    version fell back to step=1 for prime n — catastrophically slow + a baseline-crippling artifact.)"""
+    return min(n, cap)
 
 
 def _run_request(model, c, ctx_ids, gen, prefill_step=512, prefix_len=0):
