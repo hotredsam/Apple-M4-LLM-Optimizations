@@ -393,3 +393,6 @@ Memory tight (5225 free pages, ~82MB → 8B/batch gated). Conserving for a free-
 
 ## Iteration 16 — 2026-06-09 16:11 AKDT — HOLD
 Memory tight (4552 free pages, ~71MB → 8B/batch gated). Conserving for a free-memory window.
+
+## Iteration 17 — 2026-06-09 17:12 AKDT — HOLD
+Memory tight (4735 free pages, ~74MB → 8B/batch gated). Conserving for a free-memory window.
