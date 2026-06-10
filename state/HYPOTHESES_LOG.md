@@ -411,3 +411,46 @@ Memory tight (4349 free pages, ~68MB → 8B/batch gated). Conserving for a free-
 
 ## Iteration 22 — 2026-06-09 22:17 AKDT — HOLD
 Memory tight (4263 free pages, ~67MB → 8B/batch gated). Conserving for a free-memory window.
+
+---
+
+# ============================================================================
+# LOOP STOPPED PERMANENTLY — 2026-06-09 22:23 AKDT (Sam: "stop the loop permanently
+# when you reach a stopping point"). Stopped at a clean point: GPU idle, all committed,
+# in HOLD state. NO further ScheduleWakeup will be issued. If a previously-scheduled
+# wakeup (23:18) fires, it is a NO-OP: do not resume, do not reschedule.
+# ============================================================================
+
+## FINAL CONSOLIDATION (loop iters 1-22 + Phase 6) — verified by an adversarial audit (workflow wxrqveslo)
+Before writing this, a 3-agent adversarial workflow re-checked every banked claim against the raw
+results/*.json + logs. It CONFIRMED the strong claims and CAUGHT 3 over-claims, now corrected in
+SHAREABLE_FINDINGS. Honest final state:
+
+VERIFIED / HOLDS (numbers re-derived from the result files, t-stats clear the ≥1.05 & t>2.5 bar):
+- **e29 reuse×PLD on Llama-3.1-8B = 4.19× composed** (B/A 1.78 × C/B 2.35; C/B t=3.75 — NOT noise;
+  peak 5.02 GB, zero extra memory; accept 33%, tok/fwd 6.35; bit-exact reuse). The session's strongest result.
+- **e23 cache-reuse is BIT-EXACT** via prefix-aligned prefill (worst match_prefix=1.000, t=16) — a real
+  quality upgrade to a shipped keeper (was argmax-faithful). Wins prose-RAG and code-RAG (B/A 1.76, bit-exact).
+- **PLD ngram_min=2** helps sparse-copy/RAG (clean same-window evidence: Llama-3.2-3B accept 11→39%, C/B
+  1.13→1.72×, t→4.3) and is neutral on dense copy (tok/fwd identical 10.53). Ledger h1_ngram2 kept (+41.9%).
+- **"reuse×PLD stacks where reuse×draft-SD doesn't"** holds on within-experiment paired ratios + the memory
+  mechanism (PLD = zero extra memory; draft-SD = +0.65 GB for draft+2nd KV cache → no headroom on 16 GB).
+- **code-RAG routing:** cache-reuse wins (1.76×); PLD neutral on code-completion (accept 7%, model writes novel code).
+- **5 measurement artifacts caught** by reading the mechanism (tok/fwd, accept) not the ratio: aligned_step=1
+  prime-length baseline-crippler (the "12×" — fixed to min(n,512)); H16/H12 baseline-drift "wins"; H18 draft-SD
+  below the noise floor; H17 essay-repetition confound; H24 silent doc-length cap. All file-backed.
+
+CORRECTED OVER-CLAIMS (the audit's value — now fixed in SHAREABLE_FINDINGS):
+- ngram_min=2 Qwen sparse magnitude (1.14→1.42) is CROSS-RUN-confounded → trust the accept mechanism, not the number.
+- "strictly-better-or-equal GLOBAL default" over-generalized → honest scope = helps sparse / neutral dense /
+  UNTESTED on true-low-copy and on 8B.
+- e27 8B C/B=0.82× is within noise (1 round, t≈0) → it's directional support for the memory mechanism
+  (5.67 vs 5.02 GB), NOT a measured slowdown.
+
+NEVER UNBLOCKED: the high-value 8B ngram confirmation (H14) and batched-RAG (H20) stayed memory-gated the
+entire loop (the 16 GB box never exceeded ~80 MB free — Ollama resident throughout). They remain the only
+open high-value tests; run them in a free-memory window (quiet Ollama → free pages >150k).
+
+NET: the loop's durable output = 1 shipped refinement (ngram_min=2) + a verified value-map of where each
+keeper applies + e23 upgraded to bit-exact + e29 (4.19× zero-memory RAG composition) banked in Phase 6.
+Disciplined throughout: mechanism-reading caught 5 artifacts, the closing audit caught 3 over-claims. Loop ended.

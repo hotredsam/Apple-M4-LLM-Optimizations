@@ -81,12 +81,13 @@ agent workload (sys=1500, diverse prompts):
   - *Model-dependent (clean Qwen3-4B result):* C/B ≈ 0.91–1.00 — the 0.6B draft's overhead isn't
     repaid on an already-fast 4B target (accept ~60%, tok/fwd ~2.1). Speculation needs a target slow
     enough relative to the draft; a fast small target isn't.
-  - *Memory-limited (Meta-Llama-3.1-8B + 1B draft):* C/B = **0.82×** even though draft-SD is a 1.29×
-    STANDALONE keeper here and the algorithm is working (accept 67%, tok/fwd 2.34 — it IS cutting
-    forwards). The wall-clock still loses because condition C holds the 8B target + 1B draft + TWO
-    system caches (peak 5.67 GB) and on a 16 GB box already near full (Ollama/Hermes/VM/Chrome) this
-    tips into compressor/swap thrash that eats the decode win. Cache-reuse and speculation COMPETE for
-    the same scarce 16 GB (two system KV caches), so they do not compose freely here.
+  - *Memory-limited (Meta-Llama-3.1-8B + 1B draft):* C/B = 0.82× — but read this as **at-best NEUTRAL,
+    not a measured slowdown**: that 8B run was a single round (n=8), so CB_t≈−0.1 (within noise; even its
+    B/A=1.50 has t=1.4). The real basis is the MEMORY MECHANISM, which is file-backed: condition C holds
+    the 8B target + 1B draft + TWO system caches at **peak 5.67 GB** vs e29's reuse×PLD **5.02 GB** (no
+    draft) — a +0.65 GB that leaves no headroom on a 16 GB box already near full (Ollama/VM/Chrome). So
+    draft-SD does NOT add on top of cache-reuse here (neutral-to-negative), because the draft model + a
+    second system KV cache COMPETE with the reuse cache for the scarce 16 GB. (Argue the +0.65 GB, not the 0.82×.)
 - HONEST headline: **on the base M4 16 GB, cache-reuse is the robust, universal, BIT-EXACT composition
   win (1.50× prefill); speculation-on-top does NOT reliably add on a long-cached-prefix workload —
   neutral on fast small models, memory-limited on 8B.** The two keepers thus serve DIFFERENT workloads
@@ -151,14 +152,21 @@ quality loss. Documented, not claimed as a keeper.
 ### Loop refinement (2026-06-09) — ngram_min=2 is the better PLD default (cross-family confirmed)
 The hourly research loop's main win: PLD's `ngram_min` should default to **2, not 1**. Requiring a
 2-token trailing-match drops spurious single-token drafts that get proposed-then-rejected (wasted verify
-forwards). It is a strictly-better-or-equal change, confirmed across two model families by the accept-rate
-mechanism (not just the noisy effective ratio):
-- **Sparse-copy / RAG (reused-cache) — HELPS, more for noisier models:** Qwen3-4B C/B 1.14×→**1.42×**
-  (accept 14%→24%, t 1.5→3.0); Llama-3.2-3B C/B 1.13×→**1.72×** (accept **11%→39%**, t 1.9→4.3). Llama's
-  1-gram matches were noisier, so filtering them helps more.
-- **Dense verbatim-copy (doc-edit, longdoc) — NEUTRAL:** tok/fwd identical (10.53), accept 100% at both
-  ngram_min — on dense copy the trailing n-gram always finds a long unambiguous match, so 1-vs-2 picks the
-  same point. (Verified on Qwen3-4B doc + longdoc.)
+forwards). It is a better-on-sparse / neutral-on-dense change, supported across two model families primarily by the
+accept-rate MECHANISM (the effective ratios are partly load-dependent — read the mechanism, not the ratio):
+- **Sparse-copy / RAG (reused-cache) — HELPS:** the clean, same-window evidence is Llama-3.2-3B
+  C/B 1.13×→**1.72×** (accept **11%→39%**, t 1.9→4.3, both arms in one paired job). Qwen3-4B moves the same
+  way (accept **14%→24%**, C/B 1.14×→1.42×) but that magnitude is a CROSS-RUN comparison (ngram1 = the older
+  e29 run, ngram2 = h1, different load windows; ~8% of the apparent C/B lift rides on a faster B baseline) —
+  so trust the accept-rate jump, not the 1.14→1.42 number. Llama's 1-grams were noisier, so filtering helps more.
+- **Dense verbatim-copy (doc-edit, longdoc, repetition-degenerate essay) — NEUTRAL:** tok/fwd IDENTICAL
+  (10.53), accept 100% at both ngram_min — on dense copy the trailing n-gram always finds a long unambiguous
+  match, so 1-vs-2 picks the same point. (Verified same-window on Qwen3-4B doc + longdoc + essay.)
+- **SCOPE / what's NOT shown:** a genuinely low-copy open-ended workload (the one regime where requiring a
+  2-token match could *hurt*, by missing a valid 1-token continuation) was never produced on this harness —
+  small models either copy or loop — so "harmless everywhere" is reasoned, not demonstrated. And it was never
+  confirmed on the 8B headline model (that test stayed memory-gated). Honest scope: **helps sparse copy,
+  neutral on dense copy, untested on true low-copy / on 8B.** Recommend ngram_min=2 as the default with that caveat.
 The canonical PLD table below was measured at ngram_min=1; it holds (ngram_min=2 only moves the
 sparse-copy cases, upward). The OTHER PLD knobs are mined out: ngram_max is neutral (≥2; the 2-gram match
 dominates on sparse copy), max_draft expected neutral (copy runs ~2-10 < the 24 cap). Ledger: h1_ngram2 (kept).
