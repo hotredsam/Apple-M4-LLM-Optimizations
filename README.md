@@ -34,6 +34,21 @@ The base M4 at 4-bit is **dequant/compute-bound**, not bandwidth-bound. So byte-
 
 ---
 
+## 📊 How much faster than the base model?
+
+Same model, same hardware, same quality — just a smarter decode/prefill path. On the cached-document RAG workload, stacking **prompt-cache reuse** then **PLD** takes Llama-3.1-8B from **5.7 → 24.0 effective tok/s (4.19×)**:
+
+<p align="center"><img src="docs/chart_throughput.svg" alt="Decode throughput vs the base model" width="92%"></p>
+
+And the speedup over plain decode holds across a range of real workloads (all quality-preserving — argmax-faithful or bit-exact):
+
+<p align="center"><img src="docs/chart_speedup.svg" alt="Speedup over plain decode by scenario" width="92%"></p>
+
+> [!NOTE]
+> These are **effective** tok/s (prefill included), batch=1, temperature 0 — not cherry-picked decode-only numbers. The base bar is the *same model* run with a plain decode loop; the optimizations change only *how* tokens are produced, never *which* tokens (greedy output is preserved). Charts regenerate from the result files via `python scripts/make_charts.py`.
+
+---
+
 ## 🧭 Which optimization for which workload?
 
 ```mermaid
